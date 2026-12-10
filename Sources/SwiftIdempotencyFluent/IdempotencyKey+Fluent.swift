@@ -16,7 +16,7 @@ public extension IdempotencyKey {
     /// Optional rejects the `E.ID: CustomStringConvertible` constraint
     /// even on the Model types that do get retroactively conformed.
     /// Rather than paper over both gaps with a per-Model adapter struct
-    /// (the pattern documented in README §"Using with Fluent ORM" before
+    /// (the pattern documented in docs/fluent.md §"Using with Fluent ORM" before
     /// v0.2.0), this initializer takes the Fluent Model directly and
     /// routes through the FluentKit-side primitives.
     ///
