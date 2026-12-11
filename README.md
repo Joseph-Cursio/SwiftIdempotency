@@ -209,15 +209,15 @@ Early release. Annotation attributes (`@Idempotent`, `@NonIdempotent`,
 async) are implemented and tested. v0.2.0 added a dedicated
 `SwiftIdempotencyFluent` product with
 `IdempotencyKey.init(fromFluentModel:)` for Fluent `Model` adopters —
-see [Using with Fluent ORM](docs/fluent.md). v0.3.0 added Option B
+see [§"Using with Fluent ORM"](docs/fluent.md). v0.3.0 added Option B
 effect-observation testing via `IdempotentEffectRecorder` and
-`assertIdempotentEffects` — see §"Effect-observation testing" above.
+`assertIdempotentEffects` — see [§"Effect-observation testing"](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder).
 v0.4.0 added the opt-in `SwiftIdempotencyPropertyBased` product —
 `assertIdempotentProperty` (value-level) and
 `assertIdempotentEffectsProperty` (action-sequence, effect-level):
 generated-input, **shrinking** retry-idempotence checks that compose with
-`swift-property-based`'s shrinker. See §5 "Property-based idempotence
-testing" above.
+`swift-property-based`'s shrinker. See [§5 "Property-based idempotence
+testing"](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040).
 
 For a consolidated inventory of what the original PRD proposed but
 isn't in the package today (or shipped in a different shape), see
