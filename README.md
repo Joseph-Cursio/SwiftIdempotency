@@ -13,10 +13,9 @@ This README is a broad overview. Three companion documents go deeper:
 - **[TUTORIAL.md](TUTORIAL.md)** — build a payment-webhook handler from
   zero, layering on all four tiers in order. Start here if you're new
   to the package and want one coherent walkthrough.
-- **[USER_GUIDE.md](USER_GUIDE.md)** — task-oriented reference: when to
-  reach for which tier, integrating with Fluent / SwiftData / Vapor /
-  Hummingbird / AWS Lambda, the inline-closure refactor, design
-  boundaries, and coordination with SwiftProjectLint.
+- **[USER_GUIDE.md](USER_GUIDE.md)** — task-oriented reference: the
+  concepts behind idempotency, when to reach for which tier, and
+  integrating with Vapor, Hummingbird and AWS Lambda.
 - **[REFERENCE.md](REFERENCE.md)** — symbol-by-symbol API reference for
   every public macro, type, initializer, and helper, organised by
   library product.
