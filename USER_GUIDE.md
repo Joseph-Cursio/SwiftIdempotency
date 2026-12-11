@@ -366,7 +366,7 @@ Attribute macros such as `@Idempotent`, `@NonIdempotent` and
 SwiftProjectLint, as an alternative to the `/// @lint.effect` doc-comment
 form. Reach for them when the linter is in your loop and you want its
 retry-context rules to check call sites against the declared effects;
-without it they are documentation (see [Without the
+without it they are mostly documentation (see [Without the
 linter](docs/tiers.md#without-the-linter)). The list of attributes, what
 each one means and the [`by:`
 constraints](docs/tiers.md#externallyidempotentby-constraints) are in

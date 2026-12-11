@@ -27,14 +27,11 @@ chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent)
 chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromAuditedString: "stripe-charge-2026-q2"))
 ```
 
+`IdempotencyKey` is a struct with deliberately limited initialisers.
 The type has **no `init()`**, no `init(_ uuid: UUID)`, no
-`ExpressibleByStringLiteral`. The only construction paths are
-`init(fromEntity:)` (requires `Identifiable`) and `init(fromAuditedString:)`
-(requires the caller to explicitly audit a string as stable across
-retries). Using `UUID()` or `Date()` as a key becomes a type error — not
-a runtime mistake, not a lint finding, a compile-time failure.
-
-`IdempotencyKey` is a struct with deliberately limited initialisers:
+`ExpressibleByStringLiteral`. Apart from decoding a stored key, and
+`init(fromFluentModel:)` in the opt-in `SwiftIdempotencyFluent` product,
+the only construction paths are:
 
 - `init(fromEntity:)` — takes any `Identifiable` whose `id` is
   `CustomStringConvertible`. Use this when you have a stable entity
@@ -42,6 +39,9 @@ a runtime mistake, not a lint finding, a compile-time failure.
 - `init(fromAuditedString:)` — takes a string the caller has *audited*
   as stable. The label is deliberately explicit so reviewers can flag
   implausible audits (`UUID().uuidString`, `"\(Date())"`).
+
+Using `UUID()` or `Date()` as a key becomes a type error — not a runtime
+mistake, not a lint finding, a compile-time failure.
 
 `IdempotencyKey` conforms to `Hashable`, `Sendable`, `Codable`, and
 `CustomStringConvertible`. It serialises as its raw string value — no
@@ -85,11 +85,11 @@ orthogonal `/// @lint.determinism clock_deterministic` claim — an async
 function deterministic given an injected `Clock` — consumed by
 SwiftEffectInference/SwiftInferProperties to admit the function to
 async property verification; see pbt-book Ch22 §22.6.)
-SwiftProjectLint's idempotency rules recognise both forms — pick the
+SwiftProjectLint's idempotency rules (through its `EffectAnnotationParser`)
+recognise both forms — pick the
 idiom that fits your codebase, or mix and match. Linter's
 `idempotencyViolation` and `nonIdempotentInRetryContext` rules fire
 identically for either form.
-SwiftProjectLint's `EffectAnnotationParser` reads both.
 
 What `@Idempotent`, `@NonIdempotent`, `@Observational` and
 `@ExternallyIdempotent(by:)` mean:
