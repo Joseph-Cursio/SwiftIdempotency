@@ -916,27 +916,12 @@ cost, and why context annotations don't need it are on
 ## Coordination with SwiftProjectLint
 
 If your project already uses SwiftProjectLint, adding this package is
-additive:
-
-- **Annotation forms coexist.** Existing `/// @lint.effect idempotent`
-  doc comments keep working. Attribute form can be added alongside or
-  used instead.
-- **Linter reads both.** The linter's `EffectAnnotationParser` scans
-  attribute lists for `@Idempotent` et al., same as it scans doc
-  comments. Both signals feed the same rule pipeline.
-- **Conflict semantics.** If a declaration carries both forms and they
-  disagree (e.g. `/// @lint.effect idempotent` + `@NonIdempotent`), the
-  linter withdraws the entry — matching the cross-file collision
-  policy.
-- **The tiers layer.** Once a callee takes `IdempotencyKey` directly,
-  the compile-time type check rejects `UUID()` / `Date()` at call sites
-  *before* the linter's `MissingIdempotencyKey` rule would fire. That
-  rule's value concentrates on un-migrated call sites where the key is
-  still typed as `String`.
-
-If your project doesn't use SwiftProjectLint, this package is still
-useful on its own — `IdempotencyKey` and the test scaffolding deliver
-value independent of static analysis.
+additive: the doc-comment and attribute forms coexist, the linter reads
+both, and the compile-time key check catches what it can before the
+linter's rules run. The details, including what happens when the two forms
+disagree, are in the README's
+[Coordination with SwiftProjectLint](README.md#coordination-with-swiftprojectlint)
+section.
 
 ## Design boundaries
 
