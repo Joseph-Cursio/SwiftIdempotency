@@ -134,9 +134,12 @@ no inference dependency in return.
 
 ### Tier 3 — test scaffolding
 
-`@IdempotencyTests` on a `@Suite` emits one `@Test` per `@Idempotent` zero-argument member. The
-expansion is **effect-aware** — `try` and `await` appear only when the target's signature needs them,
-so non-throwing targets don't produce spurious `"no calls to throwing functions occur within 'try'
+`@IdempotencyTests` on a `@Suite` emits one `@Test` per `@Idempotent` member it can call with no
+arguments: no parameters, or only defaulted and variadic ones (since `0.4.2`, `c26b42c`; before, it
+required zero parameters). A member that needs arguments gets a warning
+(`idempotencyTests.functionNeedsArguments`) instead of being skipped silently. The expansion is
+**effect-aware** — `try` and `await` appear only when the target's signature needs them, so
+non-throwing targets don't produce spurious `"no calls to throwing functions occur within 'try'
 expression"` warnings. For parameterised functions, the freestanding `#assertIdempotent` macro has
 sync and async overloads and lets Swift's overload resolution pick.
 

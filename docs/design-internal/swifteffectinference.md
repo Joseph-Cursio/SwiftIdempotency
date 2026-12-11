@@ -62,7 +62,7 @@ That claim is the thing to check when reading this doc, because **the two consum
 against the same revision, and as of 2026-08-03 they deliberately cannot** — closing the gap costs a
 measured ~2× regression on this repo's hot path, filed as
 [SwiftEffectInference#1](https://github.com/Joseph-Cursio/SwiftEffectInference/issues/1). See
-[The pin divergence](#the-pin-divergence).
+[The pin divergence](#the-pin-divergence--re-opened-and-re-closed-2026-08-08).
 
 ---
 

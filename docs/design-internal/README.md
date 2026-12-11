@@ -9,6 +9,12 @@ companion package, plus a shared `glossary.md` and `open-threads.md`.
 | **Source** | `SwiftInferProperties/docs/design-internal/` |
 | **Imported from** | `7d90e82` (2026-08-12) |
 | **Imported on** | 2026-08-12 |
+| **Since mirrored** | two lines from SwiftInferProperties#742 (`cf0a2089`, 2026-12-10): the pin-divergence anchor in `swifteffectinference.md` and the Tier 3 `@IdempotencyTests` paragraph in `swiftidempotency.md` |
+
+Everything else is still the `7d90e82` text. A full re-import is a bigger job
+than the `cp` below: these docs cite SwiftInferProperties paths
+(`docs/measurements/…`, `Sources/SwiftInferCore/…`) that this repo's
+`DocCitationTests` can't resolve, so the test needs a way to read them first.
 
 ## Read-only here
 
