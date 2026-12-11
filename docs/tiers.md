@@ -1,6 +1,6 @@
 # What it provides
 
-Three tiers of safety. Strongest first.
+Five tiers of safety. Strongest first.
 
 ## 1. Compile-time enforcement via `IdempotencyKey`
 
