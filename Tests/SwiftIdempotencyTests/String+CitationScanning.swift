@@ -1,3 +1,5 @@
+import Foundation
+
 /// Line-scanning and path helpers for ``DocCitationTests``.
 extension String {
     /// The path without its last component, or `""` for a bare file name.
@@ -28,14 +30,16 @@ extension String {
         return results
     }
 
-    /// Targets of `[text](target)`, ignoring any `#fragment`.
+    /// Targets of `[text](target)`, ignoring any `#fragment`. A target is
+    /// percent-decoded, as GitHub decodes it, so a link to a file whose name
+    /// has a space (written `%20`) is checked against the real file name.
     func markdownLinkTargets() -> [String] {
         var results: [String] = []
         var search = startIndex
         while let open = range(of: "](", range: search..<endIndex) {
             guard let close = range(of: ")", range: open.upperBound..<endIndex) else { break }
             let target = String(self[open.upperBound..<close.lowerBound])
-            if !target.contains(" ") { results.append(target) }
+            if !target.contains(" ") { results.append(target.removingPercentEncoding ?? target) }
             search = close.upperBound
         }
         return results
