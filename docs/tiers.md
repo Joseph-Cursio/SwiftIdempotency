@@ -29,7 +29,7 @@ chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromAuditedString: "strip
 
 The type has **no `init()`**, no `init(_ uuid: UUID)`, no
 `ExpressibleByStringLiteral`. The only construction paths are
-`init(from:)` (requires `Identifiable`) and `init(fromAuditedString:)`
+`init(fromEntity:)` (requires `Identifiable`) and `init(fromAuditedString:)`
 (requires the caller to explicitly audit a string as stable across
 retries). Using `UUID()` or `Date()` as a key becomes a type error — not
 a runtime mistake, not a lint finding, a compile-time failure.
@@ -141,10 +141,10 @@ struct MaintenanceChecks {
     func currentSystemStatus() -> Int { 200 }
 
     @Idempotent
-    func flushCaches() async throws { ... }
+    func flushCaches() async throws -> Bool { ... }
 }
 
-// Macro-generated:
+// Macro-generated, simplified:
 // extension MaintenanceChecks {
 //     @Test func testIdempotencyOfCurrentSystemStatus() async throws {
 //         let (first, second) = await SwiftIdempotency.__idempotencyInvokeTwice {
@@ -240,7 +240,7 @@ raw bytes in the target function.
 `#assertIdempotent` compares return values. It does **not** observe
 side effects that don't appear in the return type. A handler that
 mutates a database, emits a notification, or publishes to a queue —
-and returns `HTTPStatus.ok` (or `Void`, or `Bool`, or `.created`)
+and returns `HTTPStatus.ok` (or `Bool`, or `.created`)
 regardless — will silently pass `#assertIdempotent` even when it's
 demonstrably non-idempotent at the observable-state level.
 
