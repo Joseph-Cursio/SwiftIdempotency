@@ -340,54 +340,17 @@ delivers value on its own.
 
 ## Tier 1: `IdempotencyKey` for compile-time enforcement
 
-The single most common idempotency-key bug is passing a per-invocation
-generator (`UUID()`, `Date()`, `arc4random()`) where a stable identifier
-is required. Each retry sees a new "identity," and the external service
-treats every retry as a distinct request — defeating the key entirely.
-
-`IdempotencyKey` is a struct with deliberately limited initialisers:
-
-```swift
-import SwiftIdempotency
-
-func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { /* ... */ }
-```
-
-There is **no** `init()`, no `init(_ uuid: UUID)`, no
-`ExpressibleByStringLiteral`. The only construction paths are:
-
-- `init(fromEntity:)` — takes any `Identifiable` whose `id` is
-  `CustomStringConvertible`. Use this when you have a stable entity
-  (a webhook event, a database row, an upstream request).
-- `init(fromAuditedString:)` — takes a string the caller has *audited*
-  as stable. The label is deliberately explicit so reviewers can flag
-  implausible audits (`UUID().uuidString`, `"\(Date())"`).
-
-```swift
-// ✅ Stable: webhook event id is constant across retried deliveries.
-chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent))
-
-// ✅ Stable but auditable: explicit label signals "I checked this".
-chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromAuditedString: "stripe-charge-2026-q2"))
-
-// ❌ Compile error: cannot convert UUID to IdempotencyKey.
-chargeCard(amount: 100, idempotencyKey: UUID())
-
-// ❌ Compile error: cannot convert String to IdempotencyKey.
-chargeCard(amount: 100, idempotencyKey: "key-123")
-```
-
-`IdempotencyKey` conforms to `Hashable`, `Sendable`, `Codable`, and
-`CustomStringConvertible`. It serialises as its raw string value — no
-JSON wrapper.
-
-### When the linter still helps
-
-A determined caller can smuggle an unstable value in via
-`IdempotencyKey(fromAuditedString: UUID().uuidString)`. SwiftProjectLint's
-`missingIdempotencyKey` rule catches this specific pattern at the call
-site. The type handles the common case; the linter handles the escape
-hatch.
+`IdempotencyKey` turns the most common idempotency-key bug, passing a
+per-invocation value like `UUID()` or `Date()` where a stable identifier
+is required, into a compile error. Reach for it on any function that
+forwards a deduplication key to an external service such as a payment,
+email or messaging API. Construct keys with `init(fromEntity:)` from a
+stable entity, or with `init(fromAuditedString:)` when you have audited a
+string as stable; SwiftProjectLint covers the escape hatch, as described
+in [When the linter still
+helps](docs/tiers.md#when-the-linter-still-helps). The construction rules,
+conformances and examples are in [Compile-time enforcement via
+`IdempotencyKey`](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey).
 
 ## Tier 2: Annotation attributes for the linter
 

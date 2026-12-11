@@ -4,6 +4,11 @@ Five tiers of safety. Strongest first.
 
 ## 1. Compile-time enforcement via `IdempotencyKey`
 
+The single most common idempotency-key bug is passing a per-invocation
+generator (`UUID()`, `Date()`, `arc4random()`) where a stable identifier
+is required. Each retry sees a new "identity," and the external service
+treats every retry as a distinct request — defeating the key entirely.
+
 ```swift
 import SwiftIdempotency
 
@@ -11,6 +16,9 @@ func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { ... 
 
 // ❌ Compile error: cannot convert UUID to IdempotencyKey
 chargeCard(amount: 100, idempotencyKey: UUID())
+
+// ❌ Compile error: cannot convert String to IdempotencyKey.
+chargeCard(amount: 100, idempotencyKey: "key-123")
 
 // ✅ Works: key derived from a stable webhook event id
 chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent))
@@ -25,6 +33,27 @@ The type has **no `init()`**, no `init(_ uuid: UUID)`, no
 (requires the caller to explicitly audit a string as stable across
 retries). Using `UUID()` or `Date()` as a key becomes a type error — not
 a runtime mistake, not a lint finding, a compile-time failure.
+
+`IdempotencyKey` is a struct with deliberately limited initialisers:
+
+- `init(fromEntity:)` — takes any `Identifiable` whose `id` is
+  `CustomStringConvertible`. Use this when you have a stable entity
+  (a webhook event, a database row, an upstream request).
+- `init(fromAuditedString:)` — takes a string the caller has *audited*
+  as stable. The label is deliberately explicit so reviewers can flag
+  implausible audits (`UUID().uuidString`, `"\(Date())"`).
+
+`IdempotencyKey` conforms to `Hashable`, `Sendable`, `Codable`, and
+`CustomStringConvertible`. It serialises as its raw string value — no
+JSON wrapper.
+
+### When the linter still helps
+
+A determined caller can smuggle an unstable value in via
+`IdempotencyKey(fromAuditedString: UUID().uuidString)`. SwiftProjectLint's
+`missingIdempotencyKey` rule catches this specific pattern at the call
+site. The type handles the common case; the linter handles the escape
+hatch.
 
 ## 2. Annotation attributes the linter reads
 
