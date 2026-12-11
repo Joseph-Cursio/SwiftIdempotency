@@ -1155,31 +1155,7 @@ value independent of static analysis.
 
 ## Design boundaries
 
-**What this package does:**
-
-- Compile-time type enforcement via `IdempotencyKey`
-- Recognisable attribute names for hand-written and linter-consumed
-  annotations
-- Test scaffolding via `@IdempotencyTests` (zero-arg auto-expansion),
-  `#assertIdempotent` (sync + async overloads), and
-  `assertIdempotentEffects` + `IdempotentEffectRecorder` for effect
-  observation
-
-**What this package does NOT do:**
-
-- **Production-runtime instrumentation.** Macros cannot inject into
-  every call site silently. Runtime safety is covered by compile-time
-  (types), test-time (generated / explicit tests), and lint-time
-  (SwiftProjectLint rules) — not production AOP.
-- **Auto-generated mocks or dependency injection.** The test
-  `@IdempotencyTests` generates for a zero-arg function calls it
-  literally twice. If your function touches the filesystem or a real
-  database, you're responsible for test isolation.
-- **Parameterised `@IdempotencyTests` expansion.** Only zero-argument
-  `@Idempotent`-marked members get auto-generated tests. Parameterised
-  functions use `#assertIdempotent` at test sites, or wait for a future
-  slice that introduces an `IdempotencyTestArgs` protocol.
-- **Dynamic equivalence checking by default.** `#assertIdempotent`'s
-  built-in semantics are return-equality. Effect observation is opt-in
-  via `IdempotentEffectRecorder` — handlers without instrumented mocks
-  still pass `#assertIdempotent` even when their side effects diverge.
+What the package does, and what it deliberately leaves out (production-runtime
+instrumentation, auto-generated mocks, parameterised `@IdempotencyTests`
+expansion, and dynamic equivalence checking by default), is on its own page:
+[Design boundaries](docs/design-boundaries.md).

@@ -5,8 +5,10 @@
 - Recognisable attribute names for hand-written and linter-consumed
   annotations
 - Test-time scaffolding via `@IdempotencyTests` extension-macro
-  expansion (zero-arg `@Idempotent`-marked members) and
-  `#assertIdempotent` expression macro (sync + async overloads)
+  expansion (zero-arg `@Idempotent`-marked members),
+  `#assertIdempotent` expression macro (sync + async overloads), and
+  `assertIdempotentEffects` + `IdempotentEffectRecorder` for effect
+  observation
 
 **What this package does NOT do:**
 - **Production-runtime instrumentation.** Macros cannot inject into every
@@ -28,4 +30,6 @@
   opt-in helper, `assertIdempotentEffects` + `IdempotentEffectRecorder`
   (see [§"Effect-observation testing"](tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder)), but adopters wire it up
   manually at test sites; the macro-generated path doesn't reach for
-  it.
+  it. The same goes for `#assertIdempotent`: its built-in semantics are
+  return-equality, so handlers without instrumented mocks still pass it
+  even when their side effects diverge.
