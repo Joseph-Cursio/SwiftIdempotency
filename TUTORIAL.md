@@ -554,7 +554,7 @@ time the handler's return value doesn't fully reflect its side effects.
 ### Where to go from here
 
 - Replace `InMemoryChargeRepo` with **Fluent ORM** —
-  see [`USER_GUIDE.md`§Integrating with Fluent ORM](USER_GUIDE.md#integrating-with-fluent-orm)
+  see [Using with Fluent ORM](docs/fluent.md)
   for `init(fromFluentModel:)` and the post-save vs create-handler
   patterns.
 - Replace it with **SwiftData** —

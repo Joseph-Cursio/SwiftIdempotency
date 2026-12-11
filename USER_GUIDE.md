@@ -761,101 +761,11 @@ because it imports `Testing` for the `.issueRecord` path.
 
 ## Integrating with Fluent ORM
 
-Vapor's Fluent ORM has three rough edges; all have known workarounds.
-
-### Header-sourced keys are the idiomatic path
-
-Route through `init(fromAuditedString:)` with an `Idempotency-Key`
-header, falling back to a natural business-key field when absent:
-
-```swift
-app.post("api", "acronym") { req async throws -> Acronym in
-    let acronym = try req.content.decode(Acronym.self)
-    let keyString = req.headers.first(name: "Idempotency-Key") ?? acronym.short
-    let key = IdempotencyKey(fromAuditedString: keyString)
-    return try await createAcronym(req: req, acronym: acronym, idempotencyKey: key)
-}
-
-@ExternallyIdempotent(by: "idempotencyKey")
-func createAcronym(
-    req: Request,
-    acronym: Acronym,
-    idempotencyKey: IdempotencyKey
-) async throws -> Acronym {
-    try await acronym.save(on: req.db)
-    return acronym
-}
-```
-
-Stripe-convention-aligned, integrates with `Request.headers` without
-adapter code, and the fallback to a business key gives clients that
-don't supply the header deterministic dedup via the adopter's own data.
-
-Create handlers can't use `init(fromEntity:)` anyway: a Fluent Model
-being created has no `id` until after save. `init(fromEntity:)` is a
-post-save tool, not a create-handler tool.
-
-### Post-save keys: `init(fromFluentModel:)`
-
-For post-save handlers that want to key from the saved entity, depend
-on the `SwiftIdempotencyFluent` product:
-
-```swift
-// Package.swift
-.product(name: "SwiftIdempotency", package: "SwiftIdempotency"),
-.product(name: "SwiftIdempotencyFluent", package: "SwiftIdempotency"),
-```
-
-```swift
-import SwiftIdempotency
-import SwiftIdempotencyFluent
-
-// Post-save:
-let key = try IdempotencyKey(fromFluentModel: savedAcronym)
-// → key.rawValue == savedAcronym.requireID().uuidString
-```
-
-The initializer throws `FluentError.idRequired` if the Model's `id` is
-nil (pre-save) — the same error `model.requireID()` throws.
-
-**Supported `IDValue` types**: any `CustomStringConvertible` — `UUID`,
-`Int`, `String`, and typed wrappers around those. Models using
-`@CompositeID` have a custom struct `IDValue` and are rejected at
-compile time; route those through `init(fromAuditedString:)` on a
-manually-composed string.
-
-### `#assertIdempotent` on Model returns needs a projection
-
-Fluent `Model` is `final class` without explicit `Equatable`
-conformance. Handing a Model-returning closure to `#assertIdempotent`
-produces a compile error. Use a dedicated `Equatable` struct:
-
-```swift
-struct AcronymProjection: Equatable {
-    let id: UUID?
-    let short: String
-    let long: String
-}
-
-_ = try #assertIdempotent {
-    let acronym = try await Acronym.find(id, on: db)!
-    return AcronymProjection(id: acronym.id, short: acronym.short, long: acronym.long)
-}
-```
-
-Tuples do **not** work here. Swift's tuple-`==` synthesis is not the
-same as `Equatable` *protocol* conformance, and `#assertIdempotent`'s
-generic `<Result: Equatable>` constraint rejects tuples at type-check
-time. Only named types satisfy protocol constraints.
-
-For create handlers, include the mutable `id: UUID?` in the projection:
-a non-idempotent create produces distinct UUIDs across the two
-invocations, the projections compare unequal, and the precondition
-fires.
-
-Worked migration in
-[`docs/hellovapor-package-trial/`](docs/hellovapor-package-trial/) and
-[`docs/luka-vapor-package-trial/`](docs/luka-vapor-package-trial/).
+Vapor's Fluent ORM has three rough edges; all have known workarounds:
+header-sourced keys for create handlers, `init(fromFluentModel:)` for
+saved models, and an `Equatable` projection for `#assertIdempotent` on a
+`Model` return. All three, with worked code, are on
+[Using with Fluent ORM](docs/fluent.md).
 
 ## Integrating with SwiftData
 
