@@ -21,8 +21,12 @@
   database, you're responsible for test isolation.
 - **Parameterised `@IdempotencyTests` expansion.** Only zero-argument
   `@Idempotent`-marked members get auto-generated tests. Parameterised
-  functions can either use `#assertIdempotent` at test sites, or wait
-  for a future slice that introduces an `IdempotencyTestArgs` protocol.
+  functions use `assertIdempotentProperty` from
+  `SwiftIdempotencyPropertyBased` (v0.4.0) over a generator of their
+  arguments (see [§5](tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040)),
+  or `#assertIdempotent` at test sites. An `@IdempotencyTests(inputs:)`
+  mode is deferred: the macro can't invent a generator for an arbitrary
+  parameter type, so the adopter would still have to supply one.
 - **Dynamic equivalence checking inside `@IdempotencyTests`
   auto-generation.** The auto-generated tests use Option C semantics
   — same return value + no throw on second call — and do not inject
