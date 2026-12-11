@@ -368,132 +368,14 @@ attributes](docs/tiers.md#2-annotation-attributes-the-linter-reads).
 
 ## Tier 3: Test scaffolding for return-equality checks
 
-Two macros generate or assert idempotency at test time.
-
-### `@IdempotencyTests` for zero-argument members
-
-For zero-argument functions on a `@Suite`, attach `@IdempotencyTests` to
-the type. The macro emits one `@Test` per `@Idempotent`-marked member:
-
-```swift
-@Suite
-@IdempotencyTests
-struct MaintenanceChecks {
-    @Idempotent
-    func currentSystemStatus() -> Int { 200 }
-
-    @Idempotent
-    func flushCaches() async throws { /* ... */ }
-}
-
-// Macro-generated, simplified:
-// extension MaintenanceChecks {
-//     @Test func testIdempotencyOfCurrentSystemStatus() async throws {
-//         let (first, second) = await SwiftIdempotency.__idempotencyInvokeTwice {
-//             currentSystemStatus()
-//         }
-//         #expect(first == second)
-//     }
-//     // ... one @Test per zero-arg @Idempotent member.
-// }
-```
-
-The expansion is effect-aware: `try` and `await` appear only when the
-target's signature requires them, so non-throwing targets don't produce
-spurious "no calls to throwing functions occur within 'try' expression"
-warnings.
-
-**Limitation**: only zero-argument members get auto-generated tests.
-Parameterised functions need `#assertIdempotent` instead.
-
-### `#assertIdempotent` for arbitrary call sites
-
-The freestanding expression macro asserts idempotency at one specific
-call site. Two overloads (sync and async) coexist; Swift picks the
-right one based on whether the closure body uses `await`:
-
-```swift
-// Sync — closure has no await, sync overload selected.
-@Test func chargeIsIdempotent() throws {
-    let event = StripeEvent(id: "evt_abc123")
-    let result = try #assertIdempotent {
-        try processPayment(for: event)
-    }
-    #expect(result.status == .succeeded)
-}
-
-// Async — closure has await, async overload selected.
-@Test func webhookIsIdempotent() async throws {
-    let payload = WebhookPayload(eventId: "evt_abc123", amount: 250)
-    let result = try await #assertIdempotent {
-        try await handleWebhook(payload: payload, store: store)
-    }
-    #expect(result.status == "succeeded")
-}
-```
-
-Both overloads:
-
-1. Invoke the closure twice.
-2. Compare return values via `Equatable`.
-3. Abort via `precondition` on mismatch.
-4. Return the first invocation's value for further assertions.
-
-### Comparing structured responses
-
-`#assertIdempotent` compares via `Equatable`, so its sharpness depends on
-the type's `==`. For primitives and synthesised-`Equatable` structs,
-that's exactly right. For **raw response bytes** — `Data` buffers of
-JSON, encoded protobufs — `Equatable` is on the byte sequence, and that
-isn't guaranteed stable: `JSONEncoder` key ordering and most response
-encoders are non-deterministic.
-
-Decode before comparing:
-
-```swift
-@Test func webhookReplaySafe() async throws {
-    try await app.test(.router) { client in
-        let result = try await #assertIdempotent {
-            try await client.execute(
-                uri: "/webhook",
-                method: .post,
-                headers: [.contentType: "application/json"],
-                body: ByteBuffer(data: requestBody)
-            ) { response -> ChargeResult in
-                try JSONDecoder().decode(
-                    ChargeResult.self,
-                    from: Data(buffer: response.body)
-                )
-            }
-        }
-        #expect(result.status == "succeeded")
-    }
-}
-```
-
-The closure returns the *decoded* `ChargeResult`. Its synthesised
-`Equatable` compares field-by-field, which is stable across encoder
-key-ordering choices.
-
-### What return-equality cannot detect
-
-`#assertIdempotent` compares return values. It does **not** observe
-side effects that don't appear in the return type. A handler that
-double-writes to Redis but returns `.ok` either way will silently pass:
-
-```swift
-// Non-idempotent: double-writes to Redis, returns .ok either way.
-func startLiveActivity(req: Request, /* ... */) async throws -> HTTPStatus {
-    _ = try await req.redis.hset("data", to: json, in: key).get()
-    _ = try await req.redis.zadd(element, to: scheduleKey).get()
-    return .ok
-}
-
-// "Passes": both calls returned .ok. Redis state is wrong. Assertion silent.
-try await #assertIdempotent { try await startLiveActivity(/* ... */) }
-```
-
-For trivial-return handlers, reach for Tier 4 instead.
+Two macros generate or assert idempotency at test time:
+`@IdempotencyTests` emits one `@Test` per zero-argument `@Idempotent`
+member of a `@Suite`, and `#assertIdempotent` runs any call site twice and
+compares the results via `Equatable`. Reach for this tier when a handler's
+return value reflects its side effect; for trivial-return handlers, reach
+for Tier 4 instead. The full text, including how to compare structured
+responses and what return-equality cannot detect, is in [Tier 3 in
+docs/tiers.md](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent).
 
 ## Tier 4: Effect observation for trivial-return handlers
 
