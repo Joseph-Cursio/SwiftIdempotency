@@ -293,15 +293,15 @@ boundary, a compensating-action story, or `@NonIdempotent`.
 SwiftIdempotency offers four tiers, ordered by how early they catch
 mistakes:
 
-1. **Compile time** — `IdempotencyKey` makes "passing a fresh UUID where
+1. **[Compile time](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey)** — `IdempotencyKey` makes "passing a fresh UUID where
    a stable key is required" a *type error*, not a runtime mistake.
-2. **Lint time** — the `@Idempotent` / `@NonIdempotent` / `@Observational`
+2. **[Lint time](docs/tiers.md#2-annotation-attributes-the-linter-reads)** — the `@Idempotent` / `@NonIdempotent` / `@Observational`
    / `@ExternallyIdempotent` attributes are read by SwiftProjectLint to
    enforce call-graph rules statically.
-3. **Test time, return equality** — `#assertIdempotent` and
+3. **[Test time, return equality](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent)** — `#assertIdempotent` and
    `@IdempotencyTests` invoke a function twice and compare return values
    via `Equatable`. Catches non-idempotency that surfaces in the return.
-4. **Test time, effect observation** — `IdempotentEffectRecorder` and
+4. **[Test time, effect observation](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder)** — `IdempotentEffectRecorder` and
    `assertIdempotentEffects` watch what a handler *does* (writes, sends,
    publishes) rather than what it returns. Catches non-idempotency that
    the return value hides.
@@ -317,10 +317,10 @@ Start with the tier that matches the *risk* you're carrying:
 
 | Risk | Tier |
 |---|---|
-| A caller might pass `UUID()` where a stable key is required | Tier 1: `IdempotencyKey` |
-| A reader can't tell which functions are idempotent and which aren't | Tier 2: annotations |
-| A function looks idempotent but isn't, and its return value would expose the bug | Tier 3: `#assertIdempotent` |
-| A function looks idempotent but isn't, and its return value *won't* expose the bug | Tier 4: `assertIdempotentEffects` |
+| A caller might pass `UUID()` where a stable key is required | [Tier 1](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey): `IdempotencyKey` |
+| A reader can't tell which functions are idempotent and which aren't | [Tier 2](docs/tiers.md#2-annotation-attributes-the-linter-reads): annotations |
+| A function looks idempotent but isn't, and its return value would expose the bug | [Tier 3](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent): `#assertIdempotent` |
+| A function looks idempotent but isn't, and its return value *won't* expose the bug | [Tier 4](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder): `assertIdempotentEffects` |
 
 The recommended adoption shape:
 
