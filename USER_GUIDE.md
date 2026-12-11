@@ -12,12 +12,13 @@ each tool and how the pieces compose.
 - [Idempotency in everyday life](#idempotency-in-everyday-life)
 - [The four-level enforcement strategy](#the-four-level-enforcement-strategy)
 - [Foundational concepts](#foundational-concepts)
-- [Mental model: four tiers of safety](#mental-model-four-tiers-of-safety)
+- [Mental model: five tiers of safety](#mental-model-five-tiers-of-safety)
 - [Choosing the right tier](#choosing-the-right-tier)
 - [Tier 1: `IdempotencyKey` for compile-time enforcement](#tier-1-idempotencykey-for-compile-time-enforcement)
 - [Tier 2: Annotation attributes for the linter](#tier-2-annotation-attributes-for-the-linter)
 - [Tier 3: Test scaffolding for return-equality checks](#tier-3-test-scaffolding-for-return-equality-checks)
 - [Tier 4: Effect observation for trivial-return handlers](#tier-4-effect-observation-for-trivial-return-handlers)
+- [Tier 5: Property-based checks over generated inputs](#tier-5-property-based-checks-over-generated-inputs)
 - [Integrating with Fluent ORM](#integrating-with-fluent-orm)
 - [Integrating with SwiftData](#integrating-with-swiftdata)
 - [Integrating with Vapor and Hummingbird](#integrating-with-vapor-and-hummingbird)
@@ -70,7 +71,7 @@ flipping again. In distributed systems, actions are often irreversible,
 delayed, or have side effects that can't be cleanly undone — sending
 an email, charging a credit card, publishing to a queue. That's where
 "ensure state" operations become much more valuable than toggles. The
-four tiers of this package exist to make Swift code behave more like
+five tiers of this package exist to make Swift code behave more like
 the car lock or elevator button, and less like the classroom light
 switches.
 
@@ -135,7 +136,7 @@ architecture itself.
 ### How the levels map to this package
 
 The strategy spans both SwiftIdempotency and SwiftProjectLint. The
-next section ("Mental model: four tiers of safety") describes what
+next section ("Mental model: five tiers of safety") describes what
 *this package* delivers; the table below maps strategy levels to
 package surface:
 
@@ -143,7 +144,7 @@ package surface:
 |---|---|
 | Level 1: Annotation | `@Idempotent` / `@NonIdempotent` / `@Observational` / `@ExternallyIdempotent(by:)` |
 | Level 2: Static analysis | Delegated to [SwiftProjectLint](https://github.com/Joseph-Cursio/SwiftProjectLint), which reads the same annotations |
-| Level 3: Runtime validation | `#assertIdempotent`, `@IdempotencyTests`, `assertIdempotentEffects` |
+| Level 3: Runtime validation | `#assertIdempotent`, `@IdempotencyTests`, `assertIdempotentEffects`, `assertIdempotentProperty`, `assertIdempotentEffectsProperty` |
 | Level 4: Type system | `IdempotencyKey` |
 
 Most codebases shouldn't start with the full model. The minimum-
@@ -288,23 +289,28 @@ through the function, including early-throw paths. A function that
 is idempotent only on the happy path needs either a transaction
 boundary, a compensating-action story, or `@NonIdempotent`.
 
-## Mental model: four tiers of safety
+## Mental model: five tiers of safety
 
-SwiftIdempotency offers four tiers, ordered by how early they catch
+SwiftIdempotency offers five tiers, ordered by how early they catch
 mistakes:
 
-1. **Compile time** — `IdempotencyKey` makes "passing a fresh UUID where
+1. **[Compile time](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey)** — `IdempotencyKey` makes "passing a fresh UUID where
    a stable key is required" a *type error*, not a runtime mistake.
-2. **Lint time** — the `@Idempotent` / `@NonIdempotent` / `@Observational`
+2. **[Lint time](docs/tiers.md#2-annotation-attributes-the-linter-reads)** — the `@Idempotent` / `@NonIdempotent` / `@Observational`
    / `@ExternallyIdempotent` attributes are read by SwiftProjectLint to
    enforce call-graph rules statically.
-3. **Test time, return equality** — `#assertIdempotent` and
+3. **[Test time, return equality](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent)** — `#assertIdempotent` and
    `@IdempotencyTests` invoke a function twice and compare return values
    via `Equatable`. Catches non-idempotency that surfaces in the return.
-4. **Test time, effect observation** — `IdempotentEffectRecorder` and
+4. **[Test time, effect observation](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder)** — `IdempotentEffectRecorder` and
    `assertIdempotentEffects` watch what a handler *does* (writes, sends,
    publishes) rather than what it returns. Catches non-idempotency that
    the return value hides.
+5. **[Test time, generated inputs](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040)** — `assertIdempotentProperty`
+   and `assertIdempotentEffectsProperty`, in the opt-in
+   `SwiftIdempotencyPropertyBased` library, run the tier 3 and tier 4
+   checks over generated inputs and shrink a failure to the smallest
+   counterexample. Catches non-idempotency that only some inputs trigger.
 
 The tiers compose. They're additive, not alternatives. A handler that
 takes `IdempotencyKey`, is annotated `@ExternallyIdempotent(by:)`, and
@@ -317,10 +323,11 @@ Start with the tier that matches the *risk* you're carrying:
 
 | Risk | Tier |
 |---|---|
-| A caller might pass `UUID()` where a stable key is required | Tier 1: `IdempotencyKey` |
-| A reader can't tell which functions are idempotent and which aren't | Tier 2: annotations |
-| A function looks idempotent but isn't, and its return value would expose the bug | Tier 3: `#assertIdempotent` |
-| A function looks idempotent but isn't, and its return value *won't* expose the bug | Tier 4: `assertIdempotentEffects` |
+| A caller might pass `UUID()` where a stable key is required | [Tier 1](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey): `IdempotencyKey` |
+| A reader can't tell which functions are idempotent and which aren't | [Tier 2](docs/tiers.md#2-annotation-attributes-the-linter-reads): annotations |
+| A function looks idempotent but isn't, and its return value would expose the bug | [Tier 3](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent): `#assertIdempotent` |
+| A function looks idempotent but isn't, and its return value *won't* expose the bug | [Tier 4](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder): `assertIdempotentEffects` |
+| A function is idempotent for the inputs you tried, but maybe not for others | [Tier 5](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040): `assertIdempotentProperty` |
 
 The recommended adoption shape:
 
@@ -340,424 +347,67 @@ delivers value on its own.
 
 ## Tier 1: `IdempotencyKey` for compile-time enforcement
 
-The single most common idempotency-key bug is passing a per-invocation
-generator (`UUID()`, `Date()`, `arc4random()`) where a stable identifier
-is required. Each retry sees a new "identity," and the external service
-treats every retry as a distinct request — defeating the key entirely.
-
-`IdempotencyKey` is a struct with deliberately limited initialisers:
-
-```swift
-import SwiftIdempotency
-
-func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { /* ... */ }
-```
-
-There is **no** `init()`, no `init(_ uuid: UUID)`, no
-`ExpressibleByStringLiteral`. The only construction paths are:
-
-- `init(fromEntity:)` — takes any `Identifiable` whose `id` is
-  `CustomStringConvertible`. Use this when you have a stable entity
-  (a webhook event, a database row, an upstream request).
-- `init(fromAuditedString:)` — takes a string the caller has *audited*
-  as stable. The label is deliberately explicit so reviewers can flag
-  implausible audits (`UUID().uuidString`, `"\(Date())"`).
-
-```swift
-// ✅ Stable: webhook event id is constant across retried deliveries.
-chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent))
-
-// ✅ Stable but auditable: explicit label signals "I checked this".
-chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromAuditedString: "stripe-charge-2026-q2"))
-
-// ❌ Compile error: cannot convert UUID to IdempotencyKey.
-chargeCard(amount: 100, idempotencyKey: UUID())
-
-// ❌ Compile error: cannot convert String to IdempotencyKey.
-chargeCard(amount: 100, idempotencyKey: "key-123")
-```
-
-`IdempotencyKey` conforms to `Hashable`, `Sendable`, `Codable`, and
-`CustomStringConvertible`. It serialises as its raw string value — no
-JSON wrapper.
-
-### When the linter still helps
-
-A determined caller can smuggle an unstable value in via
-`IdempotencyKey(fromAuditedString: UUID().uuidString)`. SwiftProjectLint's
-`missingIdempotencyKey` rule catches this specific pattern at the call
-site. The type handles the common case; the linter handles the escape
-hatch.
+`IdempotencyKey` turns the most common idempotency-key bug, passing a
+per-invocation value like `UUID()` or `Date()` where a stable identifier
+is required, into a compile error. Reach for it on any function that
+forwards a deduplication key to an external service such as a payment,
+email or messaging API. Construct keys with `init(fromEntity:)` from a
+stable entity, or with `init(fromAuditedString:)` when you have audited a
+string as stable; SwiftProjectLint covers the escape hatch, as described
+in [When the linter still
+helps](docs/tiers.md#when-the-linter-still-helps). The construction rules,
+conformances and examples are in [Compile-time enforcement via
+`IdempotencyKey`](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey).
 
 ## Tier 2: Annotation attributes for the linter
 
-Four attribute macros declare a function's effect:
-
-| Attribute | Meaning |
-|---|---|
-| `@Idempotent` | Re-invoking with the same arguments produces the same observable result and no additional effects. |
-| `@NonIdempotent` | Re-invoking produces additional observable effects (sending email, inserting rows, publishing events). |
-| `@Observational` | Only side effects are observation primitives (logger calls, metrics, span creation) that are retry-safe by convention. |
-| `@ExternallyIdempotent(by: "paramName")` | Idempotent *only* when routed through a caller-supplied dedup key, named by the parameter label. |
-
-```swift
-@Idempotent
-func upsertUser(id: UserID, data: UserData) throws { /* ... */ }
-
-@NonIdempotent
-func sendWelcomeEmail(to user: User) async throws { /* ... */ }
-
-@Observational
-func logAudit(_ event: AuditEvent) { /* ... */ }
-
-@ExternallyIdempotent(by: "idempotencyKey")
-func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { /* ... */ }
-```
-
-These are equivalent to the doc-comment forms `/// @lint.effect idempotent`,
-`/// @lint.effect non_idempotent`, etc. SwiftProjectLint's
-`EffectAnnotationParser` reads both. Pick whichever fits your codebase
-or mix the two — the linter treats them identically.
-
-### Without the linter
-
-The attributes carry no runtime semantics on their own. Without
-SwiftProjectLint reading them, they're documentation. Adding them is
-still safe (unread markers are silent) and they remain useful for human
-readers, but the lint-time enforcement only fires when the linter is
-in the loop.
-
-### `@ExternallyIdempotent(by:)` constraints
-
-The `by:` argument is the *external* parameter label as written in the
-function signature. Dotted-path forms (`by: "envelope.messageId"`) are
-rejected at macro-expansion time — point at a real top-level parameter
-on the function. If you need to key off a nested field, factor your
-business logic into a function that takes the primitive directly:
-
-```swift
-// ❌ Rejected at macro expansion.
-@ExternallyIdempotent(by: "event.id")
-func handle(event: WebhookEvent) async throws { /* ... */ }
-
-// ✅ Take the primitive directly; unwrap at the framework boundary.
-@ExternallyIdempotent(by: "messageId")
-func handle(messageId: String, body: String) async throws { /* ... */ }
-```
+Attribute macros such as `@Idempotent`, `@NonIdempotent` and
+`@ExternallyIdempotent(by:)` declare a function's effect for
+SwiftProjectLint, as an alternative to the `/// @lint.effect` doc-comment
+form. Reach for them when the linter is in your loop and you want its
+retry-context rules to check call sites against the declared effects;
+without it they are mostly documentation (see [Without the
+linter](docs/tiers.md#without-the-linter)). The list of attributes, what
+each one means and the [`by:`
+constraints](docs/tiers.md#externallyidempotentby-constraints) are in
+[Tier 2: annotation
+attributes](docs/tiers.md#2-annotation-attributes-the-linter-reads).
 
 ## Tier 3: Test scaffolding for return-equality checks
 
-Two macros generate or assert idempotency at test time.
-
-### `@IdempotencyTests` for zero-argument members
-
-For zero-argument functions on a `@Suite`, attach `@IdempotencyTests` to
-the type. The macro emits one `@Test` per `@Idempotent`-marked member:
-
-```swift
-@Suite
-@IdempotencyTests
-struct MaintenanceChecks {
-    @Idempotent
-    func currentSystemStatus() -> Int { 200 }
-
-    @Idempotent
-    func flushCaches() async throws { /* ... */ }
-}
-
-// Macro-generated, simplified:
-// extension MaintenanceChecks {
-//     @Test func testIdempotencyOfCurrentSystemStatus() async throws {
-//         let (first, second) = await SwiftIdempotency.__idempotencyInvokeTwice {
-//             currentSystemStatus()
-//         }
-//         #expect(first == second)
-//     }
-//     // ... one @Test per zero-arg @Idempotent member.
-// }
-```
-
-The expansion is effect-aware: `try` and `await` appear only when the
-target's signature requires them, so non-throwing targets don't produce
-spurious "no calls to throwing functions occur within 'try' expression"
-warnings.
-
-**Limitation**: only zero-argument members get auto-generated tests.
-Parameterised functions need `#assertIdempotent` instead.
-
-### `#assertIdempotent` for arbitrary call sites
-
-The freestanding expression macro asserts idempotency at one specific
-call site. Two overloads (sync and async) coexist; Swift picks the
-right one based on whether the closure body uses `await`:
-
-```swift
-// Sync — closure has no await, sync overload selected.
-@Test func chargeIsIdempotent() throws {
-    let event = StripeEvent(id: "evt_abc123")
-    let result = try #assertIdempotent {
-        try processPayment(for: event)
-    }
-    #expect(result.status == .succeeded)
-}
-
-// Async — closure has await, async overload selected.
-@Test func webhookIsIdempotent() async throws {
-    let payload = WebhookPayload(eventId: "evt_abc123", amount: 250)
-    let result = try await #assertIdempotent {
-        try await handleWebhook(payload: payload, store: store)
-    }
-    #expect(result.status == "succeeded")
-}
-```
-
-Both overloads:
-
-1. Invoke the closure twice.
-2. Compare return values via `Equatable`.
-3. Abort via `precondition` on mismatch.
-4. Return the first invocation's value for further assertions.
-
-### Comparing structured responses
-
-`#assertIdempotent` compares via `Equatable`, so its sharpness depends on
-the type's `==`. For primitives and synthesised-`Equatable` structs,
-that's exactly right. For **raw response bytes** — `Data` buffers of
-JSON, encoded protobufs — `Equatable` is on the byte sequence, and that
-isn't guaranteed stable: `JSONEncoder` key ordering and most response
-encoders are non-deterministic.
-
-Decode before comparing:
-
-```swift
-@Test func webhookReplaySafe() async throws {
-    try await app.test(.router) { client in
-        let result = try await #assertIdempotent {
-            try await client.execute(
-                uri: "/webhook",
-                method: .post,
-                headers: [.contentType: "application/json"],
-                body: ByteBuffer(data: requestBody)
-            ) { response -> ChargeResult in
-                try JSONDecoder().decode(
-                    ChargeResult.self,
-                    from: Data(buffer: response.body)
-                )
-            }
-        }
-        #expect(result.status == "succeeded")
-    }
-}
-```
-
-The closure returns the *decoded* `ChargeResult`. Its synthesised
-`Equatable` compares field-by-field, which is stable across encoder
-key-ordering choices.
-
-### What return-equality cannot detect
-
-`#assertIdempotent` compares return values. It does **not** observe
-side effects that don't appear in the return type. A handler that
-double-writes to Redis but returns `.ok` either way will silently pass:
-
-```swift
-// Non-idempotent: double-writes to Redis, returns .ok either way.
-func startLiveActivity(req: Request, /* ... */) async throws -> HTTPStatus {
-    _ = try await req.redis.hset("data", to: json, in: key).get()
-    _ = try await req.redis.zadd(element, to: scheduleKey).get()
-    return .ok
-}
-
-// "Passes": both calls returned .ok. Redis state is wrong. Assertion silent.
-try await #assertIdempotent { try await startLiveActivity(/* ... */) }
-```
-
-For trivial-return handlers, reach for Tier 4 instead.
+Two macros generate or assert idempotency at test time:
+`@IdempotencyTests` emits one `@Test` per zero-argument `@Idempotent`
+member of a `@Suite`, and `#assertIdempotent` runs any call site twice and
+compares the results via `Equatable`. Reach for this tier when a handler's
+return value reflects its side effect; for trivial-return handlers, reach
+for Tier 4 instead. The full text, including how to compare structured
+responses and what return-equality cannot detect, is in [Tier 3 in
+docs/tiers.md](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent).
 
 ## Tier 4: Effect observation for trivial-return handlers
 
 When the return value can't tell you whether a handler is idempotent,
-watch what it *does*. Conform your test doubles to
-`IdempotentEffectRecorder` and use `assertIdempotentEffects` to run
-the body twice.
+watch what it *does*: conform your test doubles to
+`IdempotentEffectRecorder` and let `assertIdempotentEffects` run the body
+twice. Reach for it when a handler returns `Void`, `HTTPStatus.ok` or
+another trivial type, or writes and sends things its return value doesn't
+show. Handlers that throw on a retry by design need one extra step,
+covered under [Throw-on-retry
+handlers](docs/tiers.md#throw-on-retry-handlers). The full text is in
+[Tier 4: effect
+observation](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder).
 
-```swift
-import SwiftIdempotency
-import SwiftIdempotencyTestSupport
-import Testing
+## Tier 5: Property-based checks over generated inputs
 
-final class MockCoinRepo: IdempotentEffectRecorder {
-    private(set) var effectCount = 0
-    private(set) var puts: [CoinEntry] = []
-
-    func putItem(_ entry: CoinEntry) async throws {
-        puts.append(entry)
-        effectCount += 1
-    }
-}
-
-@Test("addUser is idempotent when keyed on the request id")
-func addUserIsIdempotent() async throws {
-    let coinRepo = MockCoinRepo()
-    let handler = UsersHandler(coinRepo: coinRepo)
-    let request = UserRequest(id: "req-42", amount: 10)
-
-    try await assertIdempotentEffects(recorders: [coinRepo]) {
-        _ = try await handler.handleAddUser(entry: request)
-    }
-    // Passes iff the second invocation produced no new puts.
-}
-```
-
-### Reads should NOT count
-
-The point is to detect *observable-state-changing* retries. A handler
-that reads a row twice is idempotent. A handler that writes twice is
-not. Increment `effectCount` only on writes / sends / publishes, never
-on reads.
-
-### When to reach for Tier 4 vs Tier 3
-
-| Your handler returns... | Use |
-|---|---|
-| A typed model with meaningful `Equatable` | `#assertIdempotent` |
-| `Void` / `HTTPStatus.ok` / `Bool` / other trivial type | `assertIdempotentEffects` |
-| A status *and* writes to a DB / sends a message | both |
-| A non-`Equatable` reference type | `assertIdempotentEffects`, or project to a struct |
-
-The two compose. Use both when the handler has a meaningful return
-*and* observable side effects.
-
-### Throw-on-retry handlers
-
-A common dedup-by-construction shape is "check existence, throw on
-collision, otherwise write":
-
-```swift
-@Idempotent
-func dedupGuardedCreate(name: String, repo: UserRepositoryProtocol)
-    async throws -> User
-{
-    if try await repo.findByName(name) != nil {
-        throw HTTPError(.conflict)   // ← second invocation lands here
-    }
-    let user = User(name: name)
-    try await repo.save(user)
-    return user
-}
-```
-
-The handler *is* idempotent on observable effect — the second call
-never reaches `save`, so the recorder's `effectCount` stays at one.
-But the second invocation throws, and `assertIdempotentEffects`
-rethrows from its body closure. Calling the helper directly fails
-the test with the *thrown error*, not with a clear non-idempotency
-diagnostic.
-
-Wrap the body in a swallow-conflict catch so the helper sees a
-non-throwing closure on both invocations, then assert `effectCount`
-explicitly afterwards as a sanity check:
-
-```swift
-@Test("create handler is idempotent under throw-on-retry dedup")
-func createIsIdempotent() async {
-    let repo = MockUserRepo()
-    await assertIdempotentEffects(recorders: [repo]) {
-        do {
-            _ = try await dedupGuardedCreate(name: "alice", repo: repo)
-        } catch {
-            // Expected on the second invocation; the handler's
-            // dedup contract is "throw on collision".
-        }
-    }
-    #expect(repo.effectCount == 1)
-}
-```
-
-Pair this with a *separate* return-divergence test that asserts the
-second call's throwing behaviour explicitly — the two tests are
-complementary, not alternatives:
-
-```swift
-@Test("create handler throws on duplicate name")
-func createThrowsOnDuplicate() async throws {
-    let repo = MockUserRepo()
-    _ = try await dedupGuardedCreate(name: "alice", repo: repo)
-    await #expect(throws: HTTPError.self) {
-        try await dedupGuardedCreate(name: "alice", repo: repo)
-    }
-}
-```
-
-This is the concrete shape of the *atomic vs unconditional*
-distinction from
-[Foundational concepts §Partial failure](#partial-failure-and-the-retry-contract).
-Throw-on-retry handlers are unconditionally idempotent on observable
-effect (no intermediate state survives a thrown second call), but
-their *return contract* diverges deliberately. Tier 4 is the right
-tool for the effect side; the explicit throw test covers the return
-side.
-
-Variants of this shape appear across frameworks: Fluent's
-`Acronym.find(...) != nil` precondition, GORM-style
-`upsert-or-throw`, message-queue consumers that throw on
-already-seen-message-id. The recipe is the same: swallow the
-expected throw inside the helper body, assert `effectCount`
-separately, write a sibling test for the throwing return contract.
-The property wrappers (`assertIdempotentProperty`,
-`assertIdempotentEffectsProperty`) follow the same rule: an error the
-operation or `apply` throws fails the property, so catch the expected
-collision inside the closure there too.
-
-### Failure modes
-
-```swift
-// Default: aborts via Swift.preconditionFailure on detection.
-// Matches #assertIdempotent's failure mode.
-try await assertIdempotentEffects(recorders: [mockDB]) {
-    try await handler.run()
-}
-
-// Swift Testing path: reports via Issue.record without aborting.
-// Useful for failure-path tests inside withKnownIssue.
-await withKnownIssue {
-    await assertIdempotentEffects(
-        recorders: [mockDB],
-        failureMode: .issueRecord
-    ) {
-        await nonIdempotentHandler.run()
-    }
-}
-```
-
-### Richer snapshots via `Snapshot`
-
-`IdempotentEffectRecorder` has an associated `Snapshot: Equatable` type
-that defaults to `Int` (backed by `effectCount`). Override it with any
-`Equatable` type — an ordered call log, a dictionary of per-operation
-counters — to detect non-idempotency invisible to counts alone (e.g.
-retries that undo-then-redo, leaving count unchanged but call order
-diverged).
-
-```swift
-final class DetailedMock: IdempotentEffectRecorder {
-    typealias Snapshot = [String]          // ordered call log
-
-    private(set) var callLog: [String] = []
-    var effectCount: Int { callLog.count }
-
-    func snapshot() -> [String] { callLog }
-
-    func putItem(_ id: String) { callLog.append("put(\(id))") }
-    func deleteItem(_ id: String) { callLog.append("del(\(id))") }
-}
-```
-
-The protocol lives in `SwiftIdempotency`, not `SwiftIdempotencyTestSupport`,
-so production mocks (observability shims, retry instrumentation) can
-conform without pulling in the test-support dependency. Only
-`assertIdempotentEffects` itself lives in `SwiftIdempotencyTestSupport`,
-because it imports `Testing` for the `.issueRecord` path.
+Tiers 3 and 4 check one fixed input. The opt-in
+`SwiftIdempotencyPropertyBased` library runs the same checks across
+generated inputs: `assertIdempotentProperty` for return values, and
+`assertIdempotentEffectsProperty` for sequences of actions against your
+recorders. A failure is shrunk to the smallest counterexample. Reach for
+it when a function might be idempotent for the inputs you thought of but
+not for others, and for parameterised `@Idempotent` functions, which
+`@IdempotencyTests` doesn't cover. The full text is in
+[Tier 5: property-based idempotence testing](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040).
 
 ## Integrating with Fluent ORM
 

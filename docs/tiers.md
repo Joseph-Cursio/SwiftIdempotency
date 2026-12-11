@@ -4,6 +4,11 @@ Five tiers of safety. Strongest first.
 
 ## 1. Compile-time enforcement via `IdempotencyKey`
 
+The single most common idempotency-key bug is passing a per-invocation
+generator (`UUID()`, `Date()`, `arc4random()`) where a stable identifier
+is required. Each retry sees a new "identity," and the external service
+treats every retry as a distinct request — defeating the key entirely.
+
 ```swift
 import SwiftIdempotency
 
@@ -12,6 +17,9 @@ func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { ... 
 // ❌ Compile error: cannot convert UUID to IdempotencyKey
 chargeCard(amount: 100, idempotencyKey: UUID())
 
+// ❌ Compile error: cannot convert String to IdempotencyKey.
+chargeCard(amount: 100, idempotencyKey: "key-123")
+
 // ✅ Works: key derived from a stable webhook event id
 chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent))
 
@@ -19,12 +27,33 @@ chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromEntity: webhookEvent)
 chargeCard(amount: 100, idempotencyKey: IdempotencyKey(fromAuditedString: "stripe-charge-2026-q2"))
 ```
 
+`IdempotencyKey` is a struct with deliberately limited initialisers.
 The type has **no `init()`**, no `init(_ uuid: UUID)`, no
-`ExpressibleByStringLiteral`. The only construction paths are
-`init(from:)` (requires `Identifiable`) and `init(fromAuditedString:)`
-(requires the caller to explicitly audit a string as stable across
-retries). Using `UUID()` or `Date()` as a key becomes a type error — not
-a runtime mistake, not a lint finding, a compile-time failure.
+`ExpressibleByStringLiteral`. Apart from decoding a stored key, and
+`init(fromFluentModel:)` in the opt-in `SwiftIdempotencyFluent` product,
+the only construction paths are:
+
+- `init(fromEntity:)` — takes any `Identifiable` whose `id` is
+  `CustomStringConvertible`. Use this when you have a stable entity
+  (a webhook event, a database row, an upstream request).
+- `init(fromAuditedString:)` — takes a string the caller has *audited*
+  as stable. The label is deliberately explicit so reviewers can flag
+  implausible audits (`UUID().uuidString`, `"\(Date())"`).
+
+Using `UUID()` or `Date()` as a key becomes a type error — not a runtime
+mistake, not a lint finding, a compile-time failure.
+
+`IdempotencyKey` conforms to `Hashable`, `Sendable`, `Codable`, and
+`CustomStringConvertible`. It serialises as its raw string value — no
+JSON wrapper.
+
+### When the linter still helps
+
+A determined caller can smuggle an unstable value in via
+`IdempotencyKey(fromAuditedString: UUID().uuidString)`. SwiftProjectLint's
+`missingIdempotencyKey` rule catches this specific pattern at the call
+site. The type handles the common case; the linter handles the escape
+hatch.
 
 ## 2. Annotation attributes the linter reads
 
@@ -56,10 +85,47 @@ orthogonal `/// @lint.determinism clock_deterministic` claim — an async
 function deterministic given an injected `Clock` — consumed by
 SwiftEffectInference/SwiftInferProperties to admit the function to
 async property verification; see pbt-book Ch22 §22.6.)
-SwiftProjectLint's idempotency rules recognise both forms — pick the
+SwiftProjectLint's idempotency rules (through its `EffectAnnotationParser`)
+recognise both forms — pick the
 idiom that fits your codebase, or mix and match. Linter's
 `idempotencyViolation` and `nonIdempotentInRetryContext` rules fire
 identically for either form.
+
+What `@Idempotent`, `@NonIdempotent`, `@Observational` and
+`@ExternallyIdempotent(by:)` mean:
+
+| Attribute | Meaning |
+|---|---|
+| `@Idempotent` | Re-invoking with the same arguments produces the same observable result and no additional effects. |
+| `@NonIdempotent` | Re-invoking produces additional observable effects (sending email, inserting rows, publishing events). |
+| `@Observational` | Only side effects are observation primitives (logger calls, metrics, span creation) that are retry-safe by convention. |
+| `@ExternallyIdempotent(by: "paramName")` | Idempotent *only* when routed through a caller-supplied dedup key, named by the parameter label. |
+
+### Without the linter
+
+The attributes carry no runtime semantics on their own. Without
+SwiftProjectLint reading them, they're documentation. Adding them is
+still safe (unread markers are silent) and they remain useful for human
+readers, but the lint-time enforcement only fires when the linter is
+in the loop.
+
+### `@ExternallyIdempotent(by:)` constraints
+
+The `by:` argument is the *external* parameter label as written in the
+function signature. Dotted-path forms (`by: "envelope.messageId"`) are
+rejected at macro-expansion time — point at a real top-level parameter
+on the function. If you need to key off a nested field, factor your
+business logic into a function that takes the primitive directly:
+
+```swift
+// ❌ Rejected at macro expansion.
+@ExternallyIdempotent(by: "event.id")
+func handle(event: WebhookEvent) async throws { /* ... */ }
+
+// ✅ Take the primitive directly; unwrap at the framework boundary.
+@ExternallyIdempotent(by: "messageId")
+func handle(messageId: String, body: String) async throws { /* ... */ }
+```
 
 ## 3. Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`
 
@@ -75,10 +141,10 @@ struct MaintenanceChecks {
     func currentSystemStatus() -> Int { 200 }
 
     @Idempotent
-    func flushCaches() async throws { ... }
+    func flushCaches() async throws -> Bool { ... }
 }
 
-// Macro-generated:
+// Macro-generated, simplified:
 // extension MaintenanceChecks {
 //     @Test func testIdempotencyOfCurrentSystemStatus() async throws {
 //         let (first, second) = await SwiftIdempotency.__idempotencyInvokeTwice {
@@ -174,7 +240,7 @@ raw bytes in the target function.
 `#assertIdempotent` compares return values. It does **not** observe
 side effects that don't appear in the return type. A handler that
 mutates a database, emits a notification, or publishes to a queue —
-and returns `HTTPStatus.ok` (or `Void`, or `Bool`, or `.created`)
+and returns `HTTPStatus.ok` (or `Bool`, or `.created`)
 regardless — will silently pass `#assertIdempotent` even when it's
 demonstrably non-idempotent at the observable-state level.
 
@@ -261,7 +327,8 @@ func addUserIsIdempotent() async throws {
 
 Reads should NOT count. The point of Option B is to detect
 *observable-state-changing* retries; a handler that reads a row
-twice is idempotent, a handler that writes twice is not.
+twice is idempotent, a handler that writes twice is not. Increment
+`effectCount` only on writes / sends / publishes, never on reads.
 
 ### When to reach for Option B vs `#assertIdempotent`
 
@@ -274,6 +341,87 @@ twice is idempotent, a handler that writes twice is not.
 
 The two layers compose — use both when the handler has both a
 meaningful return value *and* observable side effects.
+
+### Throw-on-retry handlers
+
+A common dedup-by-construction shape is "check existence, throw on
+collision, otherwise write":
+
+```swift
+@Idempotent
+func dedupGuardedCreate(name: String, repo: UserRepositoryProtocol)
+    async throws -> User
+{
+    if try await repo.findByName(name) != nil {
+        throw HTTPError(.conflict)   // ← second invocation lands here
+    }
+    let user = User(name: name)
+    try await repo.save(user)
+    return user
+}
+```
+
+The handler *is* idempotent on observable effect — the second call
+never reaches `save`, so the recorder's `effectCount` stays at one.
+But the second invocation throws, and `assertIdempotentEffects`
+rethrows from its body closure. Calling the helper directly fails
+the test with the *thrown error*, not with a clear non-idempotency
+diagnostic.
+
+Wrap the body in a swallow-conflict catch so the helper sees a
+non-throwing closure on both invocations, then assert `effectCount`
+explicitly afterwards as a sanity check:
+
+```swift
+@Test("create handler is idempotent under throw-on-retry dedup")
+func createIsIdempotent() async {
+    let repo = MockUserRepo()
+    await assertIdempotentEffects(recorders: [repo]) {
+        do {
+            _ = try await dedupGuardedCreate(name: "alice", repo: repo)
+        } catch {
+            // Expected on the second invocation; the handler's
+            // dedup contract is "throw on collision".
+        }
+    }
+    #expect(repo.effectCount == 1)
+}
+```
+
+Pair this with a *separate* return-divergence test that asserts the
+second call's throwing behaviour explicitly — the two tests are
+complementary, not alternatives:
+
+```swift
+@Test("create handler throws on duplicate name")
+func createThrowsOnDuplicate() async throws {
+    let repo = MockUserRepo()
+    _ = try await dedupGuardedCreate(name: "alice", repo: repo)
+    await #expect(throws: HTTPError.self) {
+        try await dedupGuardedCreate(name: "alice", repo: repo)
+    }
+}
+```
+
+This is the concrete shape of the *atomic vs unconditional*
+distinction from
+[Foundational concepts §Partial failure](../USER_GUIDE.md#partial-failure-and-the-retry-contract).
+Throw-on-retry handlers are unconditionally idempotent on observable
+effect (no intermediate state survives a thrown second call), but
+their *return contract* diverges deliberately. Tier 4 is the right
+tool for the effect side; the explicit throw test covers the return
+side.
+
+Variants of this shape appear across frameworks: Fluent's
+`Acronym.find(...) != nil` precondition, GORM-style
+`upsert-or-throw`, message-queue consumers that throw on
+already-seen-message-id. The recipe is the same: swallow the
+expected throw inside the helper body, assert `effectCount`
+separately, write a sibling test for the throwing return contract.
+The property wrappers (`assertIdempotentProperty`,
+`assertIdempotentEffectsProperty`) follow the same rule: an error the
+operation or `apply` throws fails the property, so catch the expected
+collision inside the closure there too.
 
 ### Failure mode: `preconditionFailure` (default) vs `issueRecord`
 

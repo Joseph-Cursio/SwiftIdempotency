@@ -41,7 +41,7 @@ import Testing
 ///     that system. Freshness per trial keeps trials independent. An error
 ///     `apply` throws in either pass fails the property and is reported with
 ///     that sequence. A handler that throws on a duplicate by design should
-///     catch that error inside `apply` (USER_GUIDE, "Throw-on-retry handlers").
+///     catch that error inside `apply` (docs/tiers.md, "Throw-on-retry handlers").
 public func assertIdempotentEffectsProperty<Action, Shrinker: Sequence>(
     over actions: Generator<[Action], Shrinker>,
     count: Int = 100,
