@@ -77,6 +77,9 @@ func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { ... 
 
 @ClockDeterministic
 func refresh() async { ... }  // deterministic given its injected Clock
+
+@EffectUnknown
+func settle(_ order: Order) -> Order { ... }  // calls an un-annotated third-party API
 ```
 
 Equivalent to the doc-comment form `/// @lint.effect idempotent` etc.
@@ -91,8 +94,8 @@ idiom that fits your codebase, or mix and match. Linter's
 `idempotencyViolation` and `nonIdempotentInRetryContext` rules fire
 identically for either form.
 
-What `@Idempotent`, `@NonIdempotent`, `@Observational` and
-`@ExternallyIdempotent(by:)` mean:
+What `@Idempotent`, `@NonIdempotent`, `@Observational`,
+`@ExternallyIdempotent(by:)` and `@EffectUnknown` mean:
 
 | Attribute | Meaning |
 |---|---|
@@ -100,6 +103,18 @@ What `@Idempotent`, `@NonIdempotent`, `@Observational` and
 | `@NonIdempotent` | Re-invoking produces additional observable effects (sending email, inserting rows, publishing events). |
 | `@Observational` | Only side effects are observation primitives (logger calls, metrics, span creation) that are retry-safe by convention. |
 | `@ExternallyIdempotent(by: "paramName")` | Idempotent *only* when routed through a caller-supplied dedup key, named by the parameter label. |
+| `@EffectUnknown` | The effect could not be determined, usually because the body calls code the analysis cannot see. Doc-comment form: `/// @lint.effect unknown`. |
+
+`@EffectUnknown` is not the same as leaving a function unannotated. No
+annotation says nobody looked; `@EffectUnknown` says someone looked and
+could not decide. It is also weaker than `@NonIdempotent`, which claims
+that re-invoking *does* produce more effects. Reach for it when the honest
+answer is "I can't guarantee it". It sits outside the ordered tiers: the
+[effect lattice](../REFERENCE.md#effect-lattice) places `unknown` as
+incomparable to `non_idempotent`. SwiftEffectInference's annotation parser
+recognises both forms, and SwiftInferProperties reads the marker through
+it to attach a caveat, not a veto, to idempotence suggestions.
+SwiftProjectLint's rules don't act on it yet.
 
 ### Without the linter
 
@@ -129,8 +144,9 @@ func handle(messageId: String, body: String) async throws { /* ... */ }
 
 ## 3. Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`
 
-For **zero-argument functions**, attach `@IdempotencyTests` to the
-enclosing `@Suite` type. For each `@Idempotent`-marked zero-argument
+For **functions callable with no arguments**, attach `@IdempotencyTests`
+to the enclosing `@Suite` type. That means no parameters, or only
+parameters with defaults and variadics. For each such `@Idempotent`-marked
 member, the macro emits one `@Test` method in a generated extension:
 
 ```swift
@@ -507,9 +523,9 @@ import PropertyBased
 ```
 
 This is also the answer for **parameterised** `@Idempotent` functions:
-`@IdempotencyTests` only generates tests for *zero-argument* members; cover
-functions that take arguments with `assertIdempotentProperty` over a generator
-of those arguments.
+`@IdempotencyTests` only generates tests for members it can call with *no
+arguments*, and warns about the rest; cover functions that need arguments
+with `assertIdempotentProperty` over a generator of those arguments.
 
 **Effect-level** (`assertIdempotentEffectsProperty`) — generates *sequences* of
 actions, applies each sequence twice against a fresh system, and asserts the

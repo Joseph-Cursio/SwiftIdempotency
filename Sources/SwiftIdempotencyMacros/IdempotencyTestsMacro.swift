@@ -38,8 +38,8 @@ struct IdempotencyTestsDiagnostic: DiagnosticMessage {
 // MARK: - Macro
 
 /// `@IdempotencyTests` — attached to a `@Suite` type; emits a `@Test`
-/// method per `@Idempotent`-marked zero-argument member in an extension
-/// of the type.
+/// method per `@Idempotent`-marked member callable with no arguments, in
+/// an extension of the type.
 ///
 ///     @Suite
 ///     @IdempotencyTests

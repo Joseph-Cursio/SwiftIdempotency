@@ -376,12 +376,13 @@ attributes](docs/tiers.md#2-annotation-attributes-the-linter-reads).
 ## Tier 3: Test scaffolding for return-equality checks
 
 Two macros generate or assert idempotency at test time:
-`@IdempotencyTests` emits one `@Test` per zero-argument `@Idempotent`
-member of a `@Suite`, and `#assertIdempotent` runs any call site twice and
-compares the results via `Equatable`. Reach for this tier when a handler's
-return value reflects its side effect; for trivial-return handlers, reach
-for Tier 4 instead. The full text, including how to compare structured
-responses and what return-equality cannot detect, is in [Tier 3 in
+`@IdempotencyTests` emits one `@Test` for each `@Idempotent` member of a
+`@Suite`, if the member can be called with no arguments, and
+`#assertIdempotent` runs any call site twice and compares the results via
+`Equatable`. Reach for this tier when a handler's return value reflects
+its side effect; for trivial-return handlers, reach for Tier 4 instead.
+The full text, including how to compare structured responses and what
+return-equality cannot detect, is in [Tier 3 in
 docs/tiers.md](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent).
 
 ## Tier 4: Effect observation for trivial-return handlers

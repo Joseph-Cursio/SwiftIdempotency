@@ -230,13 +230,17 @@ Measurement was run against the PR #18 branch of SwiftProjectLint,
 same scan roots as the post-PR-#17 remeasurement:
 
 - **Replayable**: 7 → **1 diagnostic**. Transcript:
-  [`trial-transcripts/replayable-post-pr18.txt`](trial-transcripts/replayable-post-pr18.txt).
+  `trial-transcripts/replayable-post-pr18.txt`, removed in `868da53` when the
+  next remeasurement replaced it; recover with
+  `git show 868da53^:docs/swift-composable-architecture/trial-transcripts/replayable-post-pr18.txt`.
   The 6-of-6 `send`-on-closure-parameter cluster (cluster 1 in
   `trial-findings.md`) is fully silenced. Only the positive
   control (`trialSendNotification` via `trialHandleMoveEffect`)
   remains — which is the expected ground-truth fire.
 - **Strict**: 22 → **16 diagnostics**. Transcript:
-  [`trial-transcripts/strict-replayable-post-pr18.txt`](trial-transcripts/strict-replayable-post-pr18.txt).
+  `trial-transcripts/strict-replayable-post-pr18.txt`, removed in `868da53` when the
+  next remeasurement replaced it; recover with
+  `git show 868da53^:docs/swift-composable-architecture/trial-transcripts/strict-replayable-post-pr18.txt`.
   Same 6 `send` fires dropped; the 15 strict-only unannotated-callee
   fires and the positive control survive unchanged. Breakdown:
   `sleep` (3), `Duration` constructors (3), enum case / `Result`

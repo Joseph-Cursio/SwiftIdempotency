@@ -10,10 +10,10 @@ import Testing
 ///
 /// `#assertIdempotent` is the call-site complement to the function-level
 /// `@IdempotencyTests` extension macro: where `@IdempotencyTests`
-/// generates tests for zero-argument `@Idempotent` members, this macro
-/// lets a test author freeze a specific argument binding and check the
-/// call twice under that binding. Real-world signatures almost always
-/// take arguments, so this is the form most tests end up using.
+/// generates tests for `@Idempotent` members callable with no arguments,
+/// this macro lets a test author freeze a specific argument binding and
+/// check the call twice under that binding. Real-world signatures almost
+/// always take arguments, so this is the form most tests end up using.
 ///
 /// The macro has two overloads, chosen by Swift's overload resolution
 /// based on whether the closure body contains `await`. Each runtime
