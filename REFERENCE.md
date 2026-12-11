@@ -1176,12 +1176,15 @@ input space. A function that is idempotent for `name: "Alice"` but
 not for `name: ""` will pass undetected.
 
 The PRD proposed an `IdempotencyTestInputProvider` protocol that the
-macro would consume to generate parameterised tests. This was not
-shipped — the test target depends on `swift-property-based` for
-property-based coverage of `IdempotencyKey`'s constructors, but
-parameterised generation for `@IdempotencyTests`-marked functions
-remains deferred. Use `#assertIdempotent` inside a parameterised
-`@Test` for the same shape today:
+macro would consume to generate parameterised tests. That macro-driven
+generation for `@IdempotencyTests`-marked functions remains deferred.
+Since v0.4.0, the opt-in `SwiftIdempotencyPropertyBased` library covers
+the same gap at explicit test sites: `assertIdempotentProperty(over:)`
+runs the operation twice for each generated input and shrinks a failure
+to the minimal counterexample (see
+[the tier 5 text](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040)). For a fixed handful of
+inputs, `#assertIdempotent` inside a parameterised `@Test` gives the
+same shape:
 
 ```swift
 @Test(arguments: [
@@ -2284,8 +2287,8 @@ here, or what to use instead.
 | `IdempotencyTestable` protocol with `captureIdempotencyState()` | ❌ Not shipped | `IdempotentEffectRecorder` with per-recorder `Snapshot` associatedtype |
 | Tier 3 — auto-generated stub with TODO placeholders | ❌ Deliberately not shipped | `@IdempotencyTests` declines to generate anything for parameterised members; adopters use `#assertIdempotent` or `assertIdempotentEffects` at explicit test sites |
 | `#assertIdempotent(capturing: { ... }) { ... }` form | ❌ Not shipped | `assertIdempotentEffects(recorders:body:)` as a separate helper |
-| Parameterised `@IdempotencyTests` expansion | ⏳ Deferred | Use `#assertIdempotent` inside a parameterised `@Test`; needs an `IdempotencyTestArgs` protocol design |
-| Property-based test expansion via `IdempotencyTestInputProvider` | ⏳ Deferred | Manual parameterised tests; `swift-property-based` is used in this package's own tests for `IdempotencyKey` constructor coverage but is not exposed to adopters |
+| Parameterised `@IdempotencyTests` expansion | ⏳ Deferred | [`assertIdempotentProperty`](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040) (`SwiftIdempotencyPropertyBased`, v0.4.0) over a generator of the arguments, or `#assertIdempotent` inside a parameterised `@Test`. An `@IdempotencyTests(inputs:)` mode waits on an arg-provision design: the macro can't invent a generator for an arbitrary parameter type |
+| Property-based test expansion via `IdempotencyTestInputProvider` | ⏳ Deferred | [`SwiftIdempotencyPropertyBased`](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040) (v0.4.0): `assertIdempotentProperty` and `assertIdempotentEffectsProperty`, generated-input checks at explicit test sites that shrink a failure to the minimal counterexample |
 | Auto-injection of effect recorders into `@IdempotencyTests` generation | ⏳ Deferred | Adopters add `assertIdempotentEffects` at explicit test sites |
 
 ### Protocol-based type safety
