@@ -144,8 +144,9 @@ func handle(messageId: String, body: String) async throws { /* ... */ }
 
 ## 3. Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`
 
-For **zero-argument functions**, attach `@IdempotencyTests` to the
-enclosing `@Suite` type. For each `@Idempotent`-marked zero-argument
+For **functions callable with no arguments**, attach `@IdempotencyTests`
+to the enclosing `@Suite` type. That means no parameters, or only
+parameters with defaults and variadics. For each such `@Idempotent`-marked
 member, the macro emits one `@Test` method in a generated extension:
 
 ```swift
@@ -522,9 +523,9 @@ import PropertyBased
 ```
 
 This is also the answer for **parameterised** `@Idempotent` functions:
-`@IdempotencyTests` only generates tests for *zero-argument* members; cover
-functions that take arguments with `assertIdempotentProperty` over a generator
-of those arguments.
+`@IdempotencyTests` only generates tests for members it can call with *no
+arguments*, and warns about the rest; cover functions that need arguments
+with `assertIdempotentProperty` over a generator of those arguments.
 
 **Effect-level** (`assertIdempotentEffectsProperty`) — generates *sequences* of
 actions, applies each sequence twice against a fresh system, and asserts the

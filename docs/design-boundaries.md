@@ -5,7 +5,7 @@
 - Recognisable attribute names for hand-written and linter-consumed
   annotations
 - Test-time scaffolding via `@IdempotencyTests` extension-macro
-  expansion (zero-arg `@Idempotent`-marked members),
+  expansion (`@Idempotent` members callable with no arguments),
   `#assertIdempotent` expression macro (sync + async overloads), and
   `assertIdempotentEffects` + `IdempotentEffectRecorder` for effect
   observation
@@ -16,11 +16,11 @@
   test-time (generated / explicit tests), and lint-time (SwiftProjectLint
   rules) — not production AOP.
 - **Auto-generated mocks or dependency injection.** The test that
-  `@IdempotencyTests` generates for a zero-arg function calls it
+  `@IdempotencyTests` generates calls the function
   literally twice. If your function touches the filesystem or a real
   database, you're responsible for test isolation.
-- **Parameterised `@IdempotencyTests` expansion.** Only zero-argument
-  `@Idempotent`-marked members get auto-generated tests. Parameterised
+- **Parameterised `@IdempotencyTests` expansion.** Only `@Idempotent`
+  members callable with no arguments get auto-generated tests. Parameterised
   functions use `assertIdempotentProperty` from
   `SwiftIdempotencyPropertyBased` (v0.4.0) over a generator of their
   arguments (see [§5](tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040)),

@@ -11,8 +11,8 @@ running it exercises the real macro expansion — not a stub.
 
 `#assertIdempotent { body }` is the call-site complement to the
 function-level `@IdempotencyTests` extension macro. Where
-`@IdempotencyTests` generates tests for zero-argument `@Idempotent`
-members, `#assertIdempotent` lets a test author freeze a specific
+`@IdempotencyTests` generates tests for `@Idempotent` members callable
+with no arguments, `#assertIdempotent` lets a test author freeze a specific
 argument binding and check the call under that binding — which is what
 most real-world signatures need (they take arguments).
 
@@ -92,8 +92,9 @@ road-tests under `docs/<slug>/`.
 Same underlying contract — re-invoke + compare. Different ergonomics:
 
 - `@IdempotencyTests` is stanza-level. Annotate a `@Suite` type once,
-  add zero-arg `@Idempotent` members, and get one generated test per
-  member. Lowest-boilerplate path for functions that take no arguments.
+  add `@Idempotent` members callable with no arguments, and get one
+  generated test per member. Lowest-boilerplate path for functions that
+  need no arguments.
 - `#assertIdempotent` is call-site. Write an ordinary `@Test`, pick a
   specific argument binding, and assert that call at that binding is
   idempotent. The form real-world code usually needs.

@@ -1803,13 +1803,17 @@ public macro IdempotencyTests()
 ```
 
 Extension macro attached to a `@Suite` type. Scans the type's members
-for `@Idempotent`-marked **zero-argument** functions and emits one
-`@Test` method per match in a generated extension.
+for `@Idempotent`-marked functions **callable with no arguments** and
+emits one `@Test` method per match in a generated extension.
 
 #### Constraints
 
-- Only zero-argument members are eligible. Parameterised functions are
-  ignored — use `#assertIdempotent` at test sites instead.
+- Only members callable with no arguments are eligible: no parameters,
+  or only parameters with defaults and variadics, since the generated
+  test calls `name()`. An `@Idempotent` member with a parameter that must
+  be supplied gets no test, and the macro warns
+  (`idempotencyTests.functionNeedsArguments`). Cover it with
+  `#assertIdempotent` or `assertIdempotentProperty` instead.
 - The expansion is effect-aware: `try` and `await` appear at the call
   site only when the target's signature requires them.
 

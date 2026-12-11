@@ -10,10 +10,10 @@ running it exercises the real macro expansion — not a stub.
 ## What this sample demonstrates
 
 `@IdempotencyTests` is attached to a `@Suite` type. The macro scans the
-type's members for `@Idempotent`-marked zero-argument functions and emits
-one `@Test` method per match in a generated extension. Each emitted test
-calls the wrapped function twice and `#expect`s the two return values
-are equal.
+type's members for `@Idempotent`-marked functions callable with no
+arguments and emits one `@Test` method per match in a generated
+extension. Each emitted test calls the wrapped function twice and
+`#expect`s the two return values are equal.
 
 None of the generated test methods are written by hand. They are produced
 by the extension-role macro on compilation, and Swift Testing picks them
@@ -45,10 +45,13 @@ tests plus 2 hand-written sanity checks.
 
 ## What the macro skips
 
-The test file's trailing comment block shows two patterns the macro
-deliberately ignores — parameterised members and un-marked members.
-Uncommenting that block doesn't add new generated tests; it just
-confirms the filter does what it says.
+The test file's trailing comment block shows two members that get no
+generated test: a parameterised `@Idempotent` member and an un-marked
+one. Uncommenting that block doesn't add new generated tests. The block
+is an extension, which the macro doesn't scan; it reads only the
+type's own body. Put a parameterised `@Idempotent` member there and the
+macro warns (`idempotencyTests.functionNeedsArguments`) instead of
+generating a test.
 
 ## Running
 

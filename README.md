@@ -87,9 +87,10 @@ Five tiers of safety, strongest first. Each one has a worked example on
    the attribute form of the `/// @lint.effect` (and `@lint.determinism`)
    doc comments that SwiftProjectLint and its sibling tools read.
 3. **[Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent)**
-   — generated tests for zero-argument `@Idempotent` members, and an
-   assertion that runs a closure twice and compares the results. It checks
-   return values only, so it can't see a side effect the return value hides.
+   — generated tests for `@Idempotent` members callable with no
+   arguments, and an assertion that runs a closure twice and compares the
+   results. It checks return values only, so it can't see a side effect
+   the return value hides.
 4. **[Effect-observation testing via `IdempotentEffectRecorder`](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder)**
    — conform your test doubles to the recorder, and `assertIdempotentEffects`
    checks that a second run adds no new effects. For handlers whose return
@@ -203,9 +204,10 @@ value independent of static analysis.
 ## Status
 
 Early release. Annotation attributes (`@Idempotent`, `@NonIdempotent`,
-`@Observational`, `@ExternallyIdempotent`), `IdempotencyKey`, zero-arg
-`@IdempotencyTests` extension expansion, and `#assertIdempotent` (sync +
-async) are implemented and tested. v0.2.0 added a dedicated
+`@Observational`, `@ExternallyIdempotent`), `IdempotencyKey`,
+`@IdempotencyTests` extension expansion for members callable with no
+arguments, and `#assertIdempotent` (sync + async) are implemented and
+tested. v0.2.0 added a dedicated
 `SwiftIdempotencyFluent` product with
 `IdempotencyKey.init(fromFluentModel:)` for Fluent `Model` adopters —
 see [§"Using with Fluent ORM"](docs/fluent.md). v0.3.0 added Option B
@@ -224,13 +226,14 @@ isn't in the package today (or shipped in a different shape), see
 The headline gaps:
 
 - Parameterised `@IdempotencyTests` expansion — the macro auto-generates
-  tests only for zero-arg `@Idempotent`-marked members. **For parameterised
-  members, use `assertIdempotentProperty` from `SwiftIdempotencyPropertyBased`
-  (v0.4.0, §5)** over a generator of the arguments — that's the supported
-  parameterised path. An `@IdempotencyTests(inputs:)` macro that synthesised
-  the wiring would still need the adopter to supply each member's generator
-  (the macro can't invent one for an arbitrary parameter type), so it's
-  deferred pending a concrete arg-provision design.
+  tests only for `@Idempotent` members callable with no arguments. **For
+  parameterised members, use `assertIdempotentProperty` from
+  `SwiftIdempotencyPropertyBased` (v0.4.0, §5)** over a generator of the
+  arguments — that's the supported parameterised path. An
+  `@IdempotencyTests(inputs:)` macro that synthesised the wiring would
+  still need the adopter to supply each member's generator (the macro
+  can't invent one for an arbitrary parameter type), so it's deferred
+  pending a concrete arg-provision design.
 - Auto-injection of effect recorders into the `@IdempotencyTests`
   auto-generated path. `IdempotentEffectRecorder` itself ships;
   the auto-generated tests just don't wire it up. Adopters add

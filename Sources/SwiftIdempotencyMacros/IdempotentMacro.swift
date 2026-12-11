@@ -319,6 +319,6 @@ struct SwiftIdempotencyMacrosPlugin: CompilerPlugin {
 /// ```
 ///
 /// `@IdempotencyTests` scans the struct's members, finds `@Idempotent`-
-/// marked zero-argument functions, and emits a `@Test` per match inside
-/// an extension of the struct.
+/// marked functions callable with no arguments, and emits a `@Test` per
+/// match inside an extension of the struct.
 public struct IdempotentMacro: EmptyPeerMacro {}

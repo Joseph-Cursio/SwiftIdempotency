@@ -15,7 +15,7 @@
 /// Marker-only since the round-8 peer-macro redesign. Test generation is
 /// handled by `@IdempotencyTests` at the enclosing `@Suite` type — it
 /// scans members and emits `@Test` methods in an extension for every
-/// `@Idempotent`-marked zero-argument function. See Finding 4 in
+/// `@Idempotent`-marked function callable with no arguments. See Finding 4 in
 /// `docs/phase5-round-7/trial-findings.md` for the empirical reason the
 /// original peer-macro design couldn't ship, and
 /// `docs/phase5-round-8/trial-findings.md` for the extension-role
@@ -68,7 +68,8 @@ public macro ExternallyIdempotent(by keyParameterName: String = "") =
 
 /// Candidate A — member-macro redesign attached to a `@Suite` type.
 /// Scans the attached type's members for `@Idempotent`-marked
-/// zero-argument functions and emits one `@Test` method per match.
+/// functions callable with no arguments and emits one `@Test` method per
+/// match.
 ///
 ///     @Suite
 ///     @IdempotencyTests
