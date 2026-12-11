@@ -769,90 +769,11 @@ saved models, and an `Equatable` projection for `#assertIdempotent` on a
 
 ## Integrating with SwiftData
 
-SwiftData is Apple's first-party persistence layer. Its `@Model` macro
-emits `PersistentModel` conformance with an inherited `Identifiable`,
-so `SwiftIdempotencyFluent` isn't needed. The integration turns on one
-question: does your `@Model` expose a stable identifier named `id`,
-or something else?
-
-### Clean path: `id: UUID` or `id: String`
-
-When the identifier is named `id`, `init(fromEntity:)` works directly.
-Adding `@Attribute(.unique)` is recommended — it makes persistence the
-final dedup gate, pairing naturally with the handler-layer key flow.
-
-```swift
-import SwiftData
-import SwiftIdempotency
-
-@Model
-final class OfflineAlbum {
-    @Attribute(.unique) var id: String
-    var name: String
-    var favorite: Bool
-
-    init(id: String, name: String, favorite: Bool) {
-        self.id = id; self.name = name; self.favorite = favorite
-    }
-}
-
-let album = OfflineAlbum(id: "album-42", name: "Kind of Blue", favorite: true)
-let key = IdempotencyKey(fromEntity: album)
-// key.rawValue == "album-42"
-```
-
-### Business-named-UUID path
-
-When the identifier is named something other than `id` —
-`annotationId`, `uuid`, `pk`, domain-specific names — `init(fromEntity:)`
-won't reach it. Swift's `Identifiable` synthesis requires a member
-named `id` (or a `typealias ID = ...`); absent both, SwiftData falls
-through to the synthesised `id: PersistentIdentifier`, which isn't
-`CustomStringConvertible`.
-
-Two workarounds:
-
-**Option A — `fromAuditedString:` over the stringified UUID** (zero
-boilerplate):
-
-```swift
-@Model
-final class AnnotationNote {
-    @Attribute(.unique) var annotationId: UUID
-    var content: String
-    // ... no id property
-}
-
-let key = IdempotencyKey(fromAuditedString: annotation.annotationId.uuidString)
-```
-
-**Option B — opt in via typealias + computed `id`** (three lines per
-Model):
-
-```swift
-@Model
-final class AnnotationNote: Identifiable {
-    @Attribute(.unique) var annotationId: UUID
-    var content: String
-
-    typealias ID = UUID
-    var id: UUID { annotationId }
-}
-
-let key = IdempotencyKey(fromEntity: annotation)
-```
-
-Pick based on how much per-Model boilerplate is acceptable.
-
-### `#assertIdempotent` on SwiftData Model returns
-
-Same as Fluent: `@Model` classes are non-`Equatable` reference types,
-so project to a struct before returning from the closure. Tuples don't
-work for the same reason they don't work on Fluent Models.
-
-Worked examples in
-[`docs/synthetic-swiftdata-package-trial/`](docs/synthetic-swiftdata-package-trial/)
-and [`docs/vreader-package-trial/`](docs/vreader-package-trial/).
+SwiftData's `@Model` inherits `Identifiable`, so `SwiftIdempotencyFluent`
+isn't needed. The integration turns on one question: does your `@Model`
+expose a stable identifier named `id`, or something else? Both paths, and
+the projection `#assertIdempotent` needs on a `@Model` return, are on
+[Using with SwiftData](docs/swiftdata.md).
 
 ## Integrating with Vapor and Hummingbird
 

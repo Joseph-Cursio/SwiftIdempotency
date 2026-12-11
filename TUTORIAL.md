@@ -558,7 +558,7 @@ time the handler's return value doesn't fully reflect its side effects.
   for `init(fromFluentModel:)` and the post-save vs create-handler
   patterns.
 - Replace it with **SwiftData** —
-  see [`USER_GUIDE.md`§Integrating with SwiftData](USER_GUIDE.md#integrating-with-swiftdata)
+  see [Using with SwiftData](docs/swiftdata.md)
   for the `@Model`-with-`id` clean path and the business-named-UUID
   workarounds.
 - Wrap the handler in a **Vapor or Hummingbird route** —
