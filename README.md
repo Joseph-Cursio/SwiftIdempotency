@@ -83,9 +83,9 @@ Five tiers of safety, strongest first. Each one has a worked example on
    literal, so passing `UUID()` or `Date()` as a retry key is a type error.
 2. **[Annotation attributes the linter reads](docs/tiers.md#2-annotation-attributes-the-linter-reads)**
    — `@Idempotent`, `@NonIdempotent`, `@Observational`, `@Pure`,
-   `@ExternallyIdempotent(by:)` and `@ClockDeterministic`, the attribute form
-   of the `/// @lint.effect` (and `@lint.determinism`) doc comments that
-   SwiftProjectLint and its sibling tools read.
+   `@ExternallyIdempotent(by:)`, `@EffectUnknown` and `@ClockDeterministic`,
+   the attribute form of the `/// @lint.effect` (and `@lint.determinism`)
+   doc comments that SwiftProjectLint and its sibling tools read.
 3. **[Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent)**
    — generated tests for zero-argument `@Idempotent` members, and an
    assertion that runs a closure twice and compares the results. It checks
