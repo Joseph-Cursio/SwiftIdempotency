@@ -12,12 +12,13 @@ each tool and how the pieces compose.
 - [Idempotency in everyday life](#idempotency-in-everyday-life)
 - [The four-level enforcement strategy](#the-four-level-enforcement-strategy)
 - [Foundational concepts](#foundational-concepts)
-- [Mental model: four tiers of safety](#mental-model-four-tiers-of-safety)
+- [Mental model: five tiers of safety](#mental-model-five-tiers-of-safety)
 - [Choosing the right tier](#choosing-the-right-tier)
 - [Tier 1: `IdempotencyKey` for compile-time enforcement](#tier-1-idempotencykey-for-compile-time-enforcement)
 - [Tier 2: Annotation attributes for the linter](#tier-2-annotation-attributes-for-the-linter)
 - [Tier 3: Test scaffolding for return-equality checks](#tier-3-test-scaffolding-for-return-equality-checks)
 - [Tier 4: Effect observation for trivial-return handlers](#tier-4-effect-observation-for-trivial-return-handlers)
+- [Tier 5: Property-based checks over generated inputs](#tier-5-property-based-checks-over-generated-inputs)
 - [Integrating with Fluent ORM](#integrating-with-fluent-orm)
 - [Integrating with SwiftData](#integrating-with-swiftdata)
 - [Integrating with Vapor and Hummingbird](#integrating-with-vapor-and-hummingbird)
@@ -70,7 +71,7 @@ flipping again. In distributed systems, actions are often irreversible,
 delayed, or have side effects that can't be cleanly undone — sending
 an email, charging a credit card, publishing to a queue. That's where
 "ensure state" operations become much more valuable than toggles. The
-four tiers of this package exist to make Swift code behave more like
+five tiers of this package exist to make Swift code behave more like
 the car lock or elevator button, and less like the classroom light
 switches.
 
@@ -135,7 +136,7 @@ architecture itself.
 ### How the levels map to this package
 
 The strategy spans both SwiftIdempotency and SwiftProjectLint. The
-next section ("Mental model: four tiers of safety") describes what
+next section ("Mental model: five tiers of safety") describes what
 *this package* delivers; the table below maps strategy levels to
 package surface:
 
@@ -143,7 +144,7 @@ package surface:
 |---|---|
 | Level 1: Annotation | `@Idempotent` / `@NonIdempotent` / `@Observational` / `@ExternallyIdempotent(by:)` |
 | Level 2: Static analysis | Delegated to [SwiftProjectLint](https://github.com/Joseph-Cursio/SwiftProjectLint), which reads the same annotations |
-| Level 3: Runtime validation | `#assertIdempotent`, `@IdempotencyTests`, `assertIdempotentEffects` |
+| Level 3: Runtime validation | `#assertIdempotent`, `@IdempotencyTests`, `assertIdempotentEffects`, `assertIdempotentProperty`, `assertIdempotentEffectsProperty` |
 | Level 4: Type system | `IdempotencyKey` |
 
 Most codebases shouldn't start with the full model. The minimum-
@@ -288,9 +289,9 @@ through the function, including early-throw paths. A function that
 is idempotent only on the happy path needs either a transaction
 boundary, a compensating-action story, or `@NonIdempotent`.
 
-## Mental model: four tiers of safety
+## Mental model: five tiers of safety
 
-SwiftIdempotency offers four tiers, ordered by how early they catch
+SwiftIdempotency offers five tiers, ordered by how early they catch
 mistakes:
 
 1. **[Compile time](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey)** — `IdempotencyKey` makes "passing a fresh UUID where
@@ -305,6 +306,11 @@ mistakes:
    `assertIdempotentEffects` watch what a handler *does* (writes, sends,
    publishes) rather than what it returns. Catches non-idempotency that
    the return value hides.
+5. **[Test time, generated inputs](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040)** — `assertIdempotentProperty`
+   and `assertIdempotentEffectsProperty`, in the opt-in
+   `SwiftIdempotencyPropertyBased` library, run the tier 3 and tier 4
+   checks over generated inputs and shrink a failure to the smallest
+   counterexample. Catches non-idempotency that only some inputs trigger.
 
 The tiers compose. They're additive, not alternatives. A handler that
 takes `IdempotencyKey`, is annotated `@ExternallyIdempotent(by:)`, and
@@ -321,6 +327,7 @@ Start with the tier that matches the *risk* you're carrying:
 | A reader can't tell which functions are idempotent and which aren't | [Tier 2](docs/tiers.md#2-annotation-attributes-the-linter-reads): annotations |
 | A function looks idempotent but isn't, and its return value would expose the bug | [Tier 3](docs/tiers.md#3-test-scaffolding-via-idempotencytests-and-assertidempotent): `#assertIdempotent` |
 | A function looks idempotent but isn't, and its return value *won't* expose the bug | [Tier 4](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder): `assertIdempotentEffects` |
+| A function is idempotent for the inputs you tried, but maybe not for others | [Tier 5](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040): `assertIdempotentProperty` |
 
 The recommended adoption shape:
 
@@ -389,6 +396,18 @@ covered under [Throw-on-retry
 handlers](docs/tiers.md#throw-on-retry-handlers). The full text is in
 [Tier 4: effect
 observation](docs/tiers.md#4-effect-observation-testing-via-idempotenteffectrecorder).
+
+## Tier 5: Property-based checks over generated inputs
+
+Tiers 3 and 4 check one fixed input. The opt-in
+`SwiftIdempotencyPropertyBased` library runs the same checks across
+generated inputs: `assertIdempotentProperty` for return values, and
+`assertIdempotentEffectsProperty` for sequences of actions against your
+recorders. A failure is shrunk to the smallest counterexample. Reach for
+it when a function might be idempotent for the inputs you thought of but
+not for others, and for parameterised `@Idempotent` functions, which
+`@IdempotencyTests` doesn't cover. The full text is in
+[Tier 5: property-based idempotence testing](docs/tiers.md#5-property-based-idempotence-testing-via-swiftidempotencypropertybased-v040).
 
 ## Integrating with Fluent ORM
 
