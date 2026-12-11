@@ -89,6 +89,43 @@ SwiftProjectLint's idempotency rules recognise both forms — pick the
 idiom that fits your codebase, or mix and match. Linter's
 `idempotencyViolation` and `nonIdempotentInRetryContext` rules fire
 identically for either form.
+SwiftProjectLint's `EffectAnnotationParser` reads both.
+
+What `@Idempotent`, `@NonIdempotent`, `@Observational` and
+`@ExternallyIdempotent(by:)` mean:
+
+| Attribute | Meaning |
+|---|---|
+| `@Idempotent` | Re-invoking with the same arguments produces the same observable result and no additional effects. |
+| `@NonIdempotent` | Re-invoking produces additional observable effects (sending email, inserting rows, publishing events). |
+| `@Observational` | Only side effects are observation primitives (logger calls, metrics, span creation) that are retry-safe by convention. |
+| `@ExternallyIdempotent(by: "paramName")` | Idempotent *only* when routed through a caller-supplied dedup key, named by the parameter label. |
+
+### Without the linter
+
+The attributes carry no runtime semantics on their own. Without
+SwiftProjectLint reading them, they're documentation. Adding them is
+still safe (unread markers are silent) and they remain useful for human
+readers, but the lint-time enforcement only fires when the linter is
+in the loop.
+
+### `@ExternallyIdempotent(by:)` constraints
+
+The `by:` argument is the *external* parameter label as written in the
+function signature. Dotted-path forms (`by: "envelope.messageId"`) are
+rejected at macro-expansion time — point at a real top-level parameter
+on the function. If you need to key off a nested field, factor your
+business logic into a function that takes the primitive directly:
+
+```swift
+// ❌ Rejected at macro expansion.
+@ExternallyIdempotent(by: "event.id")
+func handle(event: WebhookEvent) async throws { /* ... */ }
+
+// ✅ Take the primitive directly; unwrap at the framework boundary.
+@ExternallyIdempotent(by: "messageId")
+func handle(messageId: String, body: String) async throws { /* ... */ }
+```
 
 ## 3. Test scaffolding via `@IdempotencyTests` and `#assertIdempotent`
 

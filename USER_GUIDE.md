@@ -354,59 +354,17 @@ conformances and examples are in [Compile-time enforcement via
 
 ## Tier 2: Annotation attributes for the linter
 
-Four attribute macros declare a function's effect:
-
-| Attribute | Meaning |
-|---|---|
-| `@Idempotent` | Re-invoking with the same arguments produces the same observable result and no additional effects. |
-| `@NonIdempotent` | Re-invoking produces additional observable effects (sending email, inserting rows, publishing events). |
-| `@Observational` | Only side effects are observation primitives (logger calls, metrics, span creation) that are retry-safe by convention. |
-| `@ExternallyIdempotent(by: "paramName")` | Idempotent *only* when routed through a caller-supplied dedup key, named by the parameter label. |
-
-```swift
-@Idempotent
-func upsertUser(id: UserID, data: UserData) throws { /* ... */ }
-
-@NonIdempotent
-func sendWelcomeEmail(to user: User) async throws { /* ... */ }
-
-@Observational
-func logAudit(_ event: AuditEvent) { /* ... */ }
-
-@ExternallyIdempotent(by: "idempotencyKey")
-func chargeCard(amount: Int, idempotencyKey: IdempotencyKey) async throws { /* ... */ }
-```
-
-These are equivalent to the doc-comment forms `/// @lint.effect idempotent`,
-`/// @lint.effect non_idempotent`, etc. SwiftProjectLint's
-`EffectAnnotationParser` reads both. Pick whichever fits your codebase
-or mix the two — the linter treats them identically.
-
-### Without the linter
-
-The attributes carry no runtime semantics on their own. Without
-SwiftProjectLint reading them, they're documentation. Adding them is
-still safe (unread markers are silent) and they remain useful for human
-readers, but the lint-time enforcement only fires when the linter is
-in the loop.
-
-### `@ExternallyIdempotent(by:)` constraints
-
-The `by:` argument is the *external* parameter label as written in the
-function signature. Dotted-path forms (`by: "envelope.messageId"`) are
-rejected at macro-expansion time — point at a real top-level parameter
-on the function. If you need to key off a nested field, factor your
-business logic into a function that takes the primitive directly:
-
-```swift
-// ❌ Rejected at macro expansion.
-@ExternallyIdempotent(by: "event.id")
-func handle(event: WebhookEvent) async throws { /* ... */ }
-
-// ✅ Take the primitive directly; unwrap at the framework boundary.
-@ExternallyIdempotent(by: "messageId")
-func handle(messageId: String, body: String) async throws { /* ... */ }
-```
+Attribute macros such as `@Idempotent`, `@NonIdempotent` and
+`@ExternallyIdempotent(by:)` declare a function's effect for
+SwiftProjectLint, as an alternative to the `/// @lint.effect` doc-comment
+form. Reach for them when the linter is in your loop and you want its
+retry-context rules to check call sites against the declared effects;
+without it they are documentation (see [Without the
+linter](docs/tiers.md#without-the-linter)). The list of attributes, what
+each one means and the [`by:`
+constraints](docs/tiers.md#externallyidempotentby-constraints) are in
+[Tier 2: annotation
+attributes](docs/tiers.md#2-annotation-attributes-the-linter-reads).
 
 ## Tier 3: Test scaffolding for return-equality checks
 
