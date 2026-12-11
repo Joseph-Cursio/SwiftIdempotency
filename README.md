@@ -242,9 +242,9 @@ The headline gaps:
 
 See the design document in
 [swiftIdempotency/docs](https://github.com/Joseph-Cursio/swiftIdempotency/tree/main/docs)
-for the full roadmap and the
-[claude_phase_5_macros_plan.md](https://github.com/Joseph-Cursio/swiftIdempotency/blob/main/docs/claude_phase_5_macros_plan.md)
-for this package's specific scope.
+for the full roadmap and the proposal's
+[Scope: What Belongs in This Repo](docs/idempotency-macros-analysis%20PRD.md#scope-what-belongs-in-this-repo)
+section for this package's specific scope.
 
 ## License
 
