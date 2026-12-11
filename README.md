@@ -36,6 +36,8 @@ in `docs/`:
 - **[Using with SwiftData](docs/swiftdata.md)** — keys for `@Model` types,
   whether their identifier is named `id` or something else, and the same
   projection for `#assertIdempotent`.
+- **[Design boundaries](docs/design-boundaries.md)** — what the package
+  does, and what it deliberately leaves out.
 
 ## Two kinds of idempotency
 
@@ -150,38 +152,6 @@ and unwrap the event envelope at the framework boundary. That shape
 also lets `@ExternallyIdempotent(by: "messageId")` point at a real
 parameter label — the dotted-path form `by: "message.messageId"` is
 rejected at macro-expansion time.
-
-## Design boundaries
-
-**What this package does:**
-- Compile-time type enforcement via `IdempotencyKey`
-- Recognisable attribute names for hand-written and linter-consumed
-  annotations
-- Test-time scaffolding via `@IdempotencyTests` extension-macro
-  expansion (zero-arg `@Idempotent`-marked members) and
-  `#assertIdempotent` expression macro (sync + async overloads)
-
-**What this package does NOT do:**
-- **Production-runtime instrumentation.** Macros cannot inject into every
-  call site silently. Runtime safety is covered by compile-time (types),
-  test-time (generated / explicit tests), and lint-time (SwiftProjectLint
-  rules) — not production AOP.
-- **Auto-generated mocks or dependency injection.** The test that
-  `@IdempotencyTests` generates for a zero-arg function calls it
-  literally twice. If your function touches the filesystem or a real
-  database, you're responsible for test isolation.
-- **Parameterised `@IdempotencyTests` expansion.** Only zero-argument
-  `@Idempotent`-marked members get auto-generated tests. Parameterised
-  functions can either use `#assertIdempotent` at test sites, or wait
-  for a future slice that introduces an `IdempotencyTestArgs` protocol.
-- **Dynamic equivalence checking inside `@IdempotencyTests`
-  auto-generation.** The auto-generated tests use Option C semantics
-  — same return value + no throw on second call — and do not inject
-  mocks. Side-effect equivalence (Option B) ships as a separate
-  opt-in helper, `assertIdempotentEffects` + `IdempotentEffectRecorder`
-  (see §"Effect-observation testing" above), but adopters wire it up
-  manually at test sites; the macro-generated path doesn't reach for
-  it.
 
 ## Using without SwiftProjectLint
 
