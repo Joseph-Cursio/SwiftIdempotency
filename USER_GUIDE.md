@@ -761,195 +761,26 @@ because it imports `Testing` for the `.issueRecord` path.
 
 ## Integrating with Fluent ORM
 
-Vapor's Fluent ORM has three rough edges; all have known workarounds.
-
-### Header-sourced keys are the idiomatic path
-
-Route through `init(fromAuditedString:)` with an `Idempotency-Key`
-header, falling back to a natural business-key field when absent:
-
-```swift
-app.post("api", "acronym") { req async throws -> Acronym in
-    let acronym = try req.content.decode(Acronym.self)
-    let keyString = req.headers.first(name: "Idempotency-Key") ?? acronym.short
-    let key = IdempotencyKey(fromAuditedString: keyString)
-    return try await createAcronym(req: req, acronym: acronym, idempotencyKey: key)
-}
-
-@ExternallyIdempotent(by: "idempotencyKey")
-func createAcronym(
-    req: Request,
-    acronym: Acronym,
-    idempotencyKey: IdempotencyKey
-) async throws -> Acronym {
-    try await acronym.save(on: req.db)
-    return acronym
-}
-```
-
-Stripe-convention-aligned, integrates with `Request.headers` without
-adapter code, and the fallback to a business key gives clients that
-don't supply the header deterministic dedup via the adopter's own data.
-
-Create handlers can't use `init(fromEntity:)` anyway: a Fluent Model
-being created has no `id` until after save. `init(fromEntity:)` is a
-post-save tool, not a create-handler tool.
-
-### Post-save keys: `init(fromFluentModel:)`
-
-For post-save handlers that want to key from the saved entity, depend
-on the `SwiftIdempotencyFluent` product:
-
-```swift
-// Package.swift
-.product(name: "SwiftIdempotency", package: "SwiftIdempotency"),
-.product(name: "SwiftIdempotencyFluent", package: "SwiftIdempotency"),
-```
-
-```swift
-import SwiftIdempotency
-import SwiftIdempotencyFluent
-
-// Post-save:
-let key = try IdempotencyKey(fromFluentModel: savedAcronym)
-// → key.rawValue == savedAcronym.requireID().uuidString
-```
-
-The initializer throws `FluentError.idRequired` if the Model's `id` is
-nil (pre-save) — the same error `model.requireID()` throws.
-
-**Supported `IDValue` types**: any `CustomStringConvertible` — `UUID`,
-`Int`, `String`, and typed wrappers around those. Models using
-`@CompositeID` have a custom struct `IDValue` and are rejected at
-compile time; route those through `init(fromAuditedString:)` on a
-manually-composed string.
-
-### `#assertIdempotent` on Model returns needs a projection
-
-Fluent `Model` is `final class` without explicit `Equatable`
-conformance. Handing a Model-returning closure to `#assertIdempotent`
-produces a compile error. Use a dedicated `Equatable` struct:
-
-```swift
-struct AcronymProjection: Equatable {
-    let id: UUID?
-    let short: String
-    let long: String
-}
-
-_ = try #assertIdempotent {
-    let acronym = try await Acronym.find(id, on: db)!
-    return AcronymProjection(id: acronym.id, short: acronym.short, long: acronym.long)
-}
-```
-
-Tuples do **not** work here. Swift's tuple-`==` synthesis is not the
-same as `Equatable` *protocol* conformance, and `#assertIdempotent`'s
-generic `<Result: Equatable>` constraint rejects tuples at type-check
-time. Only named types satisfy protocol constraints.
-
-For create handlers, include the mutable `id: UUID?` in the projection:
-a non-idempotent create produces distinct UUIDs across the two
-invocations, the projections compare unequal, and the precondition
-fires.
-
-Worked migration in
-[`docs/hellovapor-package-trial/`](docs/hellovapor-package-trial/) and
-[`docs/luka-vapor-package-trial/`](docs/luka-vapor-package-trial/).
+Vapor's Fluent ORM has three rough edges; all have known workarounds:
+header-sourced keys for create handlers, `init(fromFluentModel:)` for
+saved models, and an `Equatable` projection for `#assertIdempotent` on a
+`Model` return. All three, with worked code, are on
+[Using with Fluent ORM](docs/fluent.md).
 
 ## Integrating with SwiftData
 
-SwiftData is Apple's first-party persistence layer. Its `@Model` macro
-emits `PersistentModel` conformance with an inherited `Identifiable`,
-so `SwiftIdempotencyFluent` isn't needed. The integration turns on one
-question: does your `@Model` expose a stable identifier named `id`,
-or something else?
-
-### Clean path: `id: UUID` or `id: String`
-
-When the identifier is named `id`, `init(fromEntity:)` works directly.
-Adding `@Attribute(.unique)` is recommended — it makes persistence the
-final dedup gate, pairing naturally with the handler-layer key flow.
-
-```swift
-import SwiftData
-import SwiftIdempotency
-
-@Model
-final class OfflineAlbum {
-    @Attribute(.unique) var id: String
-    var name: String
-    var favorite: Bool
-
-    init(id: String, name: String, favorite: Bool) {
-        self.id = id; self.name = name; self.favorite = favorite
-    }
-}
-
-let album = OfflineAlbum(id: "album-42", name: "Kind of Blue", favorite: true)
-let key = IdempotencyKey(fromEntity: album)
-// key.rawValue == "album-42"
-```
-
-### Business-named-UUID path
-
-When the identifier is named something other than `id` —
-`annotationId`, `uuid`, `pk`, domain-specific names — `init(fromEntity:)`
-won't reach it. Swift's `Identifiable` synthesis requires a member
-named `id` (or a `typealias ID = ...`); absent both, SwiftData falls
-through to the synthesised `id: PersistentIdentifier`, which isn't
-`CustomStringConvertible`.
-
-Two workarounds:
-
-**Option A — `fromAuditedString:` over the stringified UUID** (zero
-boilerplate):
-
-```swift
-@Model
-final class AnnotationNote {
-    @Attribute(.unique) var annotationId: UUID
-    var content: String
-    // ... no id property
-}
-
-let key = IdempotencyKey(fromAuditedString: annotation.annotationId.uuidString)
-```
-
-**Option B — opt in via typealias + computed `id`** (three lines per
-Model):
-
-```swift
-@Model
-final class AnnotationNote: Identifiable {
-    @Attribute(.unique) var annotationId: UUID
-    var content: String
-
-    typealias ID = UUID
-    var id: UUID { annotationId }
-}
-
-let key = IdempotencyKey(fromEntity: annotation)
-```
-
-Pick based on how much per-Model boilerplate is acceptable.
-
-### `#assertIdempotent` on SwiftData Model returns
-
-Same as Fluent: `@Model` classes are non-`Equatable` reference types,
-so project to a struct before returning from the closure. Tuples don't
-work for the same reason they don't work on Fluent Models.
-
-Worked examples in
-[`docs/synthetic-swiftdata-package-trial/`](docs/synthetic-swiftdata-package-trial/)
-and [`docs/vreader-package-trial/`](docs/vreader-package-trial/).
+SwiftData's `@Model` inherits `Identifiable`, so `SwiftIdempotencyFluent`
+isn't needed. The integration turns on one question: does your `@Model`
+expose a stable identifier named `id`, or something else? Both paths, and
+the projection `#assertIdempotent` needs on a `@Model` return, are on
+[Using with SwiftData](docs/swiftdata.md).
 
 ## Integrating with Vapor and Hummingbird
 
 The main wrinkle is that route handlers in both frameworks are
 idiomatically written as inline trailing closures. Attribute macros
 attach to declarations, not expressions — see
-[Migrating inline-closure handlers](#migrating-inline-closure-handlers)
+[Migrating inline-closure handlers](docs/inline-closure-handlers.md)
 for the extraction pattern.
 
 ### Vapor + Swift Testing
@@ -1075,111 +906,26 @@ without judgement calls about what the context should be.
 
 ## Migrating inline-closure handlers
 
-The attribute macros attach to **declarations** (`func`, `var`,
-`struct`). They do not attach to expressions like inline trailing
-closures, which is the idiomatic route-registration shape in Vapor and
-Hummingbird:
-
-```swift
-// ❌ Attribute macros can't attach to an inline closure.
-app.post("charge") { req async throws -> Response in
-    let body = try req.content.decode(ChargeRequest.self)
-    // handler body
-}
-```
-
-To add `@ExternallyIdempotent(by:)` et al. to a handler in this shape,
-extract the body into a named function:
-
-```swift
-// ✅ Named decl — attribute macros attach cleanly.
-@ExternallyIdempotent(by: "idempotencyKey")
-func charge(
-    req: Request,
-    body: ChargeRequest,
-    idempotencyKey: IdempotencyKey
-) async throws -> Response {
-    // handler body
-}
-
-// Registration becomes a thin decode-and-delegate.
-app.post("charge") { req async throws -> Response in
-    let body = try req.content.decode(ChargeRequest.self)
-    return try await charge(
-        req: req, body: body, idempotencyKey: body.idempotencyKey
-    )
-}
-```
-
-Mechanical but invasive on codebases that use inline closures heavily —
-expect one new file per handler and a two-to-three-line registration
-delegate replacing each body. Worked example with full diff:
-[`docs/luka-vapor-package-trial/`](docs/luka-vapor-package-trial/).
-
-The same-named doc-comment form
-(`/// @lint.effect externally_idempotent(by: "idempotencyKey")`) has
-the same constraint: doc comments attach to declarations, not to
-closure expressions. This is a Swift-language constraint, not a
-macro-specific one.
-
-> **Context annotations are different.** `/// @lint.context replayable`
-> on an *enclosing* function (e.g., `func routes(_ app:)`) walks into
-> inline trailing closures registered inside it — so the retry-context
-> linter rule reaches closure bodies without this refactor. Only the
-> per-handler effect declarations require extraction.
+The attribute macros attach to **declarations**, not to expressions like
+the inline trailing closures Vapor and Hummingbird use for route
+registration. The fix is to extract each handler body into a named
+function and keep a thin decode-and-delegate closure; the pattern, its
+cost, and why context annotations don't need it are on
+[Migrating inline-closure handlers](docs/inline-closure-handlers.md).
 
 ## Coordination with SwiftProjectLint
 
 If your project already uses SwiftProjectLint, adding this package is
-additive:
-
-- **Annotation forms coexist.** Existing `/// @lint.effect idempotent`
-  doc comments keep working. Attribute form can be added alongside or
-  used instead.
-- **Linter reads both.** The linter's `EffectAnnotationParser` scans
-  attribute lists for `@Idempotent` et al., same as it scans doc
-  comments. Both signals feed the same rule pipeline.
-- **Conflict semantics.** If a declaration carries both forms and they
-  disagree (e.g. `/// @lint.effect idempotent` + `@NonIdempotent`), the
-  linter withdraws the entry — matching the cross-file collision
-  policy.
-- **The tiers layer.** Once a callee takes `IdempotencyKey` directly,
-  the compile-time type check rejects `UUID()` / `Date()` at call sites
-  *before* the linter's `MissingIdempotencyKey` rule would fire. That
-  rule's value concentrates on un-migrated call sites where the key is
-  still typed as `String`.
-
-If your project doesn't use SwiftProjectLint, this package is still
-useful on its own — `IdempotencyKey` and the test scaffolding deliver
-value independent of static analysis.
+additive: the doc-comment and attribute forms coexist, the linter reads
+both, and the compile-time key check catches what it can before the
+linter's rules run. The details, including what happens when the two forms
+disagree, are in the README's
+[Coordination with SwiftProjectLint](README.md#coordination-with-swiftprojectlint)
+section.
 
 ## Design boundaries
 
-**What this package does:**
-
-- Compile-time type enforcement via `IdempotencyKey`
-- Recognisable attribute names for hand-written and linter-consumed
-  annotations
-- Test scaffolding via `@IdempotencyTests` (zero-arg auto-expansion),
-  `#assertIdempotent` (sync + async overloads), and
-  `assertIdempotentEffects` + `IdempotentEffectRecorder` for effect
-  observation
-
-**What this package does NOT do:**
-
-- **Production-runtime instrumentation.** Macros cannot inject into
-  every call site silently. Runtime safety is covered by compile-time
-  (types), test-time (generated / explicit tests), and lint-time
-  (SwiftProjectLint rules) — not production AOP.
-- **Auto-generated mocks or dependency injection.** The test
-  `@IdempotencyTests` generates for a zero-arg function calls it
-  literally twice. If your function touches the filesystem or a real
-  database, you're responsible for test isolation.
-- **Parameterised `@IdempotencyTests` expansion.** Only zero-argument
-  `@Idempotent`-marked members get auto-generated tests. Parameterised
-  functions use `#assertIdempotent` at test sites, or wait for a future
-  slice that introduces an `IdempotencyTestArgs` protocol.
-- **Dynamic equivalence checking by default.** `#assertIdempotent`'s
-  built-in semantics are return-equality. Effect observation is opt-in
-  via `IdempotentEffectRecorder` — handlers without instrumented mocks
-  still pass `#assertIdempotent` even when their side effects diverge.
+What the package does, and what it deliberately leaves out (production-runtime
+instrumentation, auto-generated mocks, parameterised `@IdempotencyTests`
+expansion, and dynamic equivalence checking by default), is on its own page:
+[Design boundaries](docs/design-boundaries.md).

@@ -554,15 +554,15 @@ time the handler's return value doesn't fully reflect its side effects.
 ### Where to go from here
 
 - Replace `InMemoryChargeRepo` with **Fluent ORM** —
-  see [`USER_GUIDE.md`§Integrating with Fluent ORM](USER_GUIDE.md#integrating-with-fluent-orm)
+  see [Using with Fluent ORM](docs/fluent.md)
   for `init(fromFluentModel:)` and the post-save vs create-handler
   patterns.
 - Replace it with **SwiftData** —
-  see [`USER_GUIDE.md`§Integrating with SwiftData](USER_GUIDE.md#integrating-with-swiftdata)
+  see [Using with SwiftData](docs/swiftdata.md)
   for the `@Model`-with-`id` clean path and the business-named-UUID
   workarounds.
 - Wrap the handler in a **Vapor or Hummingbird route** —
-  see [`USER_GUIDE.md`§Migrating inline-closure handlers](USER_GUIDE.md#migrating-inline-closure-handlers)
+  see [Migrating inline-closure handlers](docs/inline-closure-handlers.md)
   for the extraction pattern that lets attribute macros attach.
 - Lift it into an **AWS Lambda** runtime —
   see [`USER_GUIDE.md`§Integrating with AWS Lambda](USER_GUIDE.md#integrating-with-aws-lambda).
