@@ -445,13 +445,15 @@ because the return values were equal. Tier 4 caught it because the
 
 ### Fix the handler
 
-Make the handler check the repo before recording. Update
-`PaymentHandler` and `ChargeRepository`:
+Give the repository one step that records a charge only if its id is
+new, and let the handler use that. Update `PaymentHandler` and
+`ChargeRepository`:
 
 ```swift
 public protocol ChargeRepository: AnyObject, Sendable {
-    func recordCharge(_ record: ChargeRecord) async throws
-    func chargeExists(chargeId: String) async throws -> Bool
+    // Records the charge if its id is new, as ONE step that no other
+    // call can get in between. Returns false if the id was already there.
+    func recordChargeIfNew(_ record: ChargeRecord) async throws -> Bool
 }
 
 public actor PaymentHandler {
@@ -466,53 +468,78 @@ public actor PaymentHandler {
         event: PaymentIntent,
         idempotencyKey: IdempotencyKey
     ) async throws -> ChargeResult {
-        let chargeId = idempotencyKey.rawValue
-
-        // Idempotent guard: skip the write on retry.
-        if try await repo.chargeExists(chargeId: chargeId) {
-            return ChargeResult(chargeId: chargeId, status: "succeeded")
-        }
-
         let record = ChargeRecord(
-            chargeId: chargeId,
+            chargeId: idempotencyKey.rawValue,
             amount: event.amount,
             customerId: event.customerId
         )
-        try await repo.recordCharge(record)
-        return ChargeResult(chargeId: chargeId, status: "succeeded")
+        // New or not, the charge is there once this returns. So a retry
+        // gets the same answer as the first delivery.
+        _ = try await repo.recordChargeIfNew(record)
+        return ChargeResult(
+            chargeId: idempotencyKey.rawValue,
+            status: "succeeded"
+        )
     }
 }
 ```
 
-Update `InMemoryChargeRepo` to satisfy the new requirement, and notice
-that we **only** count writes — reads must not bump `effectCount`:
+Update `InMemoryChargeRepo` to match. It looks and records under one
+lock. A charge that was already there changes nothing, so it doesn't
+bump `effectCount`:
 
 ```swift
 final class InMemoryChargeRepo: ChargeRepository, IdempotentEffectRecorder {
     private(set) var charges: [ChargeRecord] = []
     private let lock = NSLock()
+    private let delay: Duration
+
+    // The delay is for the last test of this tutorial.
+    init(delay: Duration = .zero) {
+        self.delay = delay
+    }
 
     var effectCount: Int {
         lock.lock(); defer { lock.unlock() }
         return charges.count
     }
 
-    func recordCharge(_ record: ChargeRecord) async throws {
-        lock.lock(); defer { lock.unlock() }
-        charges.append(record)
-    }
-
-    // READ — does NOT increment effectCount.
-    func chargeExists(chargeId: String) async throws -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        return charges.contains(where: { $0.chargeId == chargeId })
+    func recordChargeIfNew(_ record: ChargeRecord) async throws -> Bool {
+        let isNew = lock.withLock {
+            if charges.contains(where: { $0.chargeId == record.chargeId }) {
+                return false
+            }
+            charges.append(record)
+            return true
+        }
+        try await Task.sleep(for: delay)
+        return isNew
     }
 }
 ```
 
-Run `swift test` again. Both tests pass. The handler is now idempotent
-at both the return-value level (Tier 3) and the observable-effect
-level (Tier 4).
+Run `swift test` again. Both tests pass. A retry now returns the same
+result (Tier 3) and records nothing new (Tier 4).
+
+**In a real database**, put a unique constraint on the charge id, and let
+the one step be an insert. The database then refuses a second row, even
+if another process wrote the first. That conflict isn't a failure: the
+charge is there, so return `false`, and the handler answers as on any
+retry. Throw every other error.
+
+**If the record step throws**, `handle` throws too. Answer the delivery
+with an error status, so that Stripe sends the event again. That retry is
+safe: if the charge was written before the error, it's found, and if not,
+it's recorded now.
+
+**If your handler also asks a payment provider to charge the card**, do
+that before the record step and pass the provider the same key, because
+recording once in your database doesn't stop a second call to the
+provider. Check how long it remembers keys: after that, the same key
+charges again. So before you ask the provider, look whether the charge is
+already recorded, and skip the provider if it is. If it isn't, and the key
+may be too old, ask the provider what it has charged. Looking helps only
+with late deliveries. The key is what protects you when two overlap.
 
 ### Confirming the fix
 
@@ -538,6 +565,76 @@ Pair this with `assertIdempotentEffects` for general retry coverage,
 plus `#expect`-style state checks for the specific invariants you
 care about.
 
+### When two deliveries overlap
+
+Stripe can send an event again while your handler is still busy with the
+first delivery. That's why the handler doesn't look first and record
+later:
+
+```swift
+// ❌ Two steps: another delivery can get in between.
+if try await repo.chargeExists(chargeId: chargeId) {
+    return ChargeResult(chargeId: chargeId, status: "succeeded")
+}
+try await repo.recordCharge(record)
+```
+
+Both deliveries look, both see no charge, and both record one.
+`PaymentHandler` is an actor, but that doesn't prevent it: while the first
+call waits at an `await`, the actor lets the second one in. See [Actor
+reentrancy breaks the check-then-act
+pattern](REFERENCE.md#actor-reentrancy-breaks-the-check-then-act-pattern).
+And if your server runs as two processes, each has an actor of its own.
+
+The tests so far can't see this. `assertIdempotentEffects` starts its
+second run after the first has ended. So add a test that overlaps two
+calls:
+
+```swift
+@Test("handle records one charge when two deliveries overlap")
+func handleRecordsOnceOnOverlap() async throws {
+    let repo = InMemoryChargeRepo(delay: .milliseconds(200))
+    let handler = PaymentHandler(repo: repo)
+    let event = PaymentIntent(id: "evt_abc123", amount: 250, customerId: "cus_42")
+    let key = IdempotencyKey(fromAuditedString: event.id)
+
+    async let first = handler.handle(event: event, idempotencyKey: key)
+    async let second = handler.handle(event: event, idempotencyKey: key)
+    let results = try await [first, second]
+
+    #expect(results[0] == results[1])
+    #expect(repo.charges.count == 1)
+}
+```
+
+With the delay, the repo takes a moment to answer, as a database does, so
+the second call arrives while the first is still waiting. All four tests
+pass.
+
+If you want to *see* the failure, temporarily let the repo look first and
+record later:
+
+```swift
+    func recordChargeIfNew(_ record: ChargeRecord) async throws -> Bool {
+        let exists = lock.withLock {
+            charges.contains(where: { $0.chargeId == record.chargeId })
+        }
+        if exists { return false }
+        try await Task.sleep(for: delay)  // both calls are waiting here
+        lock.withLock { charges.append(record) }
+        return true
+    }
+```
+
+Re-run. The new test fails, because there are two charges. The other three
+still pass. Restore the one-step version before continuing.
+
+The in-memory repo only stands in for your database. Run this test against
+a test copy of the real one too, and count the rows there. Also insert the
+same charge id twice, one after the other and without looking first: the
+second insert must be refused. That shows that the unique constraint is in
+place.
+
 ## Recap and next steps
 
 You now have a small package that:
@@ -549,10 +646,14 @@ You now have a small package that:
 - **Tier 3**: verifies return-value equality with `#assertIdempotent`.
 - **Tier 4**: verifies observable side effects with
   `IdempotentEffectRecorder` and `assertIdempotentEffects`.
+- Records a charge in one step, so that two overlapping deliveries
+  record it once. No tier checks this. Your own test does.
 
 You also learned the core lesson: **return-equality is necessary but
 not sufficient**. Pair `#assertIdempotent` with effect observation any
 time the handler's return value doesn't fully reflect its side effects.
+And since both run one call after the other, test overlapping calls
+yourself.
 
 ### Where to go from here
 

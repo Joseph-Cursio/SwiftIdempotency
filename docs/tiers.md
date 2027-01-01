@@ -324,6 +324,20 @@ idempotent operations inside a `@lint.context replayable` or
 `@ExternallyIdempotent(by:)` body — but static analysis has its
 own shape of limitation. Neither layer is complete on its own.
 
+**Two things get past `#assertIdempotent`, `assertIdempotentEffects` and
+the generated-input checks alike:**
+
+- **Overlapping calls.** The second run starts after the first has
+  ended. A handler that looks first and records later can pass, and still
+  do its work twice when two deliveries overlap. Look and record in one
+  step, such as an insert with a unique constraint, and overlap two calls
+  in a test of your own. The [tutorial](../TUTORIAL.md#when-two-deliveries-overlap)
+  shows both.
+- **Work that is started and not waited for**, such as a `Task { }` that
+  sends an email. The check can end before the email is sent, so it may
+  not be counted. Wait for the work in the handler. If you can't, run the
+  handler twice in a test, wait until the work is done, and then count.
+
 ## 4. Effect-observation testing via `IdempotentEffectRecorder`
 
 When the return value can't tell you whether a handler is idempotent,
@@ -368,6 +382,9 @@ Reads should NOT count. The point of Option B is to detect
 twice is idempotent, a handler that writes twice is not. Increment
 `effectCount` only on writes / sends / publishes, never on reads.
 
+Overlapping calls, and work that the handler doesn't wait for, [aren't
+seen](#what-assertidempotent-cannot-detect).
+
 ### When to reach for Option B vs `#assertIdempotent`
 
 | Your handler… | Use |
@@ -399,9 +416,11 @@ func dedupGuardedCreate(name: String, repo: UserRepositoryProtocol)
 }
 ```
 
-The handler *is* idempotent on observable effect — the second call
-never reaches `save`, so the recorder's `effectCount` stays at one.
-But the second invocation throws, and `assertIdempotentEffects`
+Called again after the first call has ended, the handler *is*
+idempotent on observable effect — the second call never reaches `save`,
+so the recorder's `effectCount` stays at one. (Two calls that overlap can
+both find nothing and both save. A unique constraint on the name prevents
+that.) But the second invocation throws, and `assertIdempotentEffects`
 rethrows from its body closure. Calling the helper directly fails
 the test with the *thrown error*, not with a clear non-idempotency
 diagnostic.

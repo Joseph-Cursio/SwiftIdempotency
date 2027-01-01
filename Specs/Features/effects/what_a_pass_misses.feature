@@ -105,9 +105,9 @@ Feature: What a passing check doesn't tell you
   Rule: The second run starts after the first has ended, and is compared as soon as it ends
 
     # A webhook can be delivered again while the first delivery is still being handled. Both then look whether the order
-    # was charged, both see that it wasn't, and both charge it. REFERENCE.md says that the checks don't look for this.
-    # The tutorial doesn't, and the handler it ends with has this fault.
-    # https://github.com/Joseph-Cursio/SwiftIdempotency/issues/43
+    # was charged, both see that it wasn't, and both charge it. docs/tiers.md says that the checks can't see this. The
+    # handler that TUTORIAL.md ends with looks and records in one step, and the tutorial has a test that overlaps two
+    # deliveries.
     Scenario: A handler that charges twice when two deliveries overlap passes, as the check never overlaps them
       Given the Swift file:
         """swift
