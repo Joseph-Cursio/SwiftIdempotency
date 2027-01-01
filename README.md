@@ -38,6 +38,12 @@ in `docs/`:
 - **[Design boundaries](docs/design-boundaries.md)** — what the package
   does, and what it deliberately leaves out.
 
+What the package does is also written as scenarios that run as tests:
+
+- **[Desired outcomes](Specs/OUTCOMES.md)** — what you should be able to do
+  with the package, the scenarios that show it, and what is missing.
+- **[Specs](Specs/README.md)** — how to read the scenarios and run them.
+
 ## Two kinds of idempotency
 
 "Idempotent" names two unrelated things in Swift, and this package is about
@@ -155,12 +161,13 @@ rejected at macro-expansion time.
 
 ## Using without SwiftProjectLint
 
-The package has standalone value — two of the three tiers work independently, no linter required.
+The package has standalone value — four of the five tiers work independently, no linter required.
 
 **Standalone — full value:**
 
 - **`IdempotencyKey`** — compile-time type enforcement. `UUID()` / `Date()` at call sites become type errors, rejected by the compiler before any external tool runs.
 - **`#assertIdempotent` and `@IdempotencyTests`** — compile-time macro expansion into ordinary Swift Testing calls. Tests run at `swift test` time, no external tooling in the loop.
+- **`assertIdempotentEffects` and `assertIdempotentProperty`** — ordinary functions that you call in a test.
 
 **Needs the linter to pay off:**
 
@@ -172,7 +179,7 @@ The package has standalone value — two of the three tiers work independently, 
 2. Sprinkle `#assertIdempotent { ... }` inside existing `@Test` methods where handlers should be retry-safe. The macro is effect-polymorphic — sync, async, throwing, non-throwing — and picks the right overload based on the closure's effects.
 3. Skip the attribute macros until you either add SwiftProjectLint or want self-documenting contracts for future tooling.
 
-What you give up without the linter: no verification that a function claiming `@Idempotent` is actually idempotent in its body; no retry-context reasoning; no framework-primitive recognition (Fluent ORM verbs, routing DSL, HTTP primitives). Those are linter-side guarantees. The package and the linter compose additively — same annotations, both read them — but the standalone proposition stands on its own two tiers.
+What you give up without the linter: no verification that a function claiming `@Idempotent` is actually idempotent in its body; no retry-context reasoning; no framework-primitive recognition (Fluent ORM verbs, routing DSL, HTTP primitives). Those are linter-side guarantees. The package and the linter compose additively — same annotations, both read them — but the standalone proposition stands on its own four tiers.
 
 ## Coordination with SwiftProjectLint
 
