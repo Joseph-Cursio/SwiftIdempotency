@@ -201,8 +201,10 @@ additive:
   `UUID()` / `Date()` at call sites *before* the linter's
   `MissingIdempotencyKey` rule would have flagged them. That rule's
   value concentrates on un-migrated call sites where the key is still
-  typed as `String`. Both tiers carry their weight: the type catches
-  what it can earliest; the linter catches the string-typed remainder.
+  typed as `String`, where it reports a generator passed directly.
+  Neither of them checks that the string given to `fromAuditedString`
+  stays the same on a retry. The label is there [so that a reviewer
+  looks](docs/tiers.md#when-the-linter-still-helps).
 
 If your project doesn't use SwiftProjectLint yet, this package is still
 useful on its own — `IdempotencyKey` and the generated tests provide

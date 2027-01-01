@@ -114,8 +114,10 @@ struct FromEntityReachabilityTests {
 //    dedup guard. The macro surface expresses the *type-level*
 //    contract ("this handler is idempotent when routed through
 //    `idempotencyKey`"); `@Attribute(.unique)` is defence-in-depth
-//    at the persistence layer. The linter's `missingIdempotencyKey`
-//    rule is the *call-site* check that connects the two.
+//    at the persistence layer. At the call site, `IdempotencyKey`
+//    refuses a bare `UUID()` or string. Neither the compiler nor the
+//    linter checks the string given to `fromAuditedString`, so a
+//    reviewer has to look.
 //
 // 3. `Identifiable` synthesis behaviour on `@Model`: SwiftData's
 //    `PersistentModel` protocol inherits from `Identifiable`, but

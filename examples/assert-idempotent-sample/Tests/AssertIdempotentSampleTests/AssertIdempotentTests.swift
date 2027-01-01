@@ -96,9 +96,10 @@ struct AssertIdempotentTests {
     //         // different values on re-invocation — not idempotent").
     //     }
     //
-    // This is a **runtime** check, not a compile-time one. Compile-time
-    // enforcement of call-site argument stability is the linter's job
-    // (SwiftProjectLint's `idempotencyViolation` / `missingIdempotencyKey`
-    // rules). The macro handles the dynamic half — observing the actual
-    // return values during a test run.
+    // This is a **runtime** check, not a compile-time one. At compile time,
+    // `IdempotencyKey` refuses a bare `UUID()`, and SwiftProjectLint's
+    // `missingIdempotencyKey` rule reports one passed directly as a plain
+    // key. Neither checks that a key stays the same on a retry. The macro
+    // handles the dynamic half — observing the actual return values during
+    // a test run.
 }

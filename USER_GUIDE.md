@@ -353,8 +353,9 @@ is required, into a compile error. Reach for it on any function that
 forwards a deduplication key to an external service such as a payment,
 email or messaging API. Construct keys with `init(fromEntity:)` from a
 stable entity, or with `init(fromAuditedString:)` when you have audited a
-string as stable; SwiftProjectLint covers the escape hatch, as described
-in [When the linter still
+string as stable. Neither the compiler nor the linter checks that this
+string stays the same on a retry. The label is there so that a reviewer
+looks. See [When the linter still
 helps](docs/tiers.md#when-the-linter-still-helps). The construction rules,
 conformances and examples are in [Compile-time enforcement via
 `IdempotencyKey`](docs/tiers.md#1-compile-time-enforcement-via-idempotencykey).

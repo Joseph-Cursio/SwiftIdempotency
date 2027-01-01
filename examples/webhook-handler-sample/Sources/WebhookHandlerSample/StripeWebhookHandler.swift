@@ -22,7 +22,7 @@ public struct PaymentIntent: Identifiable, Sendable, Codable, Equatable {
 /// The downstream action the webhook dispatches.
 ///
 /// Carrying `IdempotencyKey` in the type signature — rather than a bare
-/// `String` — makes the stability guarantee enforceable at the call site.
+/// `String` — makes the call site say what the key is made from.
 /// Callers cannot construct a `ChargeRequest` with a per-invocation value
 /// without going through one of `IdempotencyKey`'s documented labelled
 /// initialisers.

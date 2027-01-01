@@ -55,8 +55,9 @@ public macro Observational() = #externalMacro(
 ///
 /// - Parameter keyParameterName: The external label of the parameter that
 ///   carries the idempotency key. When provided, the `missingIdempotencyKey`
-///   linter rule verifies that call sites pass a stable value at that
-///   parameter (rejecting obvious per-invocation generators like `UUID()`).
+///   linter rule reports calls that pass a per-invocation generator like
+///   `UUID()` directly at that parameter. That is for keys passed as plain
+///   values: the rule doesn't look inside an `IdempotencyKey`.
 ///   When omitted, the annotation still grants lattice trust but no
 ///   key-routing verification is performed.
 @attached(peer)
