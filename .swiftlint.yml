@@ -6,7 +6,9 @@ included:
   - Sources
   - Tests
   - examples
+  - Specs
 
 excluded:
   - .build
   - examples/*/.build
+  - Specs/.build
