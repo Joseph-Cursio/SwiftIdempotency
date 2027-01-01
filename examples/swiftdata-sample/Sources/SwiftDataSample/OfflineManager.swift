@@ -6,17 +6,17 @@ import SwiftIdempotency
 /// a dedup-guarded handler that either returns an existing SwiftData row or
 /// inserts a new one, keyed on the album's stable `id`. The `@ExternallyIdempotent(by:)`
 /// annotation declares the handler idempotent when routed through the
-/// named `idempotencyKey` parameter — the linter's `missingIdempotencyKey`
-/// rule verifies callers pass a stable value there (not `UUID()` /
-/// `Date()` / similar).
+/// named `idempotencyKey` parameter.
 ///
 /// Non-idempotency that this shape catches:
 /// - A caller that forgets the dedup gate and inserts directly would
 ///   duplicate rows (blocked at the DB level here by `@Attribute(.unique)`
 ///   on `OfflineAlbum.id`, but that's defence-in-depth, not the gate).
-/// - A retry without a stable `idempotencyKey` (passing a fresh `UUID()`
-///   each time) would make the type-level contract a lie — the linter's
-///   `missingIdempotencyKey` rule is the check.
+///
+/// Not caught: a retry with a new `idempotencyKey` each time, which would
+/// make the type-level contract a lie. The type refuses a bare `UUID()`,
+/// but neither the compiler nor the linter checks that the string given to
+/// `fromAuditedString` stays the same on a retry. A reviewer has to look.
 ///
 /// Structured as an `enum` with static members to keep the sample focused
 /// on the macro surface — a real adopter (AmpFin-shape) might instead

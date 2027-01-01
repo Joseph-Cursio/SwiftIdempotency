@@ -66,8 +66,10 @@ test target and by the adopter road-tests under `docs/<slug>/`.
 ## Relationship to the linter
 
 The type system catches the common compile-time case — raw `UUID()`,
-string literals, default construction. Adopters can still smuggle an
-unstable value in through `IdempotencyKey(fromAuditedString: UUID().uuidString)`.
-That escape-hatch pattern is exactly what `SwiftProjectLint`'s
-`missingIdempotencyKey` rule is designed to flag at the call site.
-Type safety handles the common case; the linter handles the audit.
+string literals, default construction. It accepts
+`IdempotencyKey(fromAuditedString: UUID().uuidString)`, and
+`SwiftProjectLint`'s `missingIdempotencyKey` rule doesn't report it: that
+rule is for keys passed as plain values. So neither the compiler nor the
+linter checks that the string given to `fromAuditedString` stays the same
+on a retry. The label is there [so that a reviewer
+looks](../../docs/tiers.md#when-the-linter-still-helps).

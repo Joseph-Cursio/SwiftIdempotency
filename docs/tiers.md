@@ -49,11 +49,33 @@ JSON wrapper.
 
 ### When the linter still helps
 
-A determined caller can smuggle an unstable value in via
-`IdempotencyKey(fromAuditedString: UUID().uuidString)`. SwiftProjectLint's
-`missingIdempotencyKey` rule catches this specific pattern at the call
-site. The type handles the common case; the linter handles the escape
-hatch.
+SwiftProjectLint's `missingIdempotencyKey` rule is for keys passed as
+plain values. Where a function marked `@ExternallyIdempotent(by:)` takes
+its key as a `String` or a `UUID`, the rule reports a call that passes
+`UUID().uuidString` or `UUID()` directly. It doesn't follow a variable, so
+it misses `let key = UUID().uuidString` on the line before. It also misses
+calls inside a `Task { }`, an `init` or a computed property. So no report
+doesn't mean that the key is right.
+
+The rule doesn't look inside an `IdempotencyKey`, and the compiler accepts
+`IdempotencyKey(fromAuditedString: UUID().uuidString)`. So neither the
+compiler nor the linter checks that the string you give
+`fromAuditedString` stays the same on a retry. The label is there so that
+a reviewer looks. (Another of the linter's rules warns about `UUID()` and
+`Date()` in general, because they are hard to test. It says nothing about
+retries.)
+
+To find every place to look at, search for the label:
+
+```bash
+git grep -n fromAuditedString -- '*.swift'
+```
+
+Where the string is just the `id` of an entity, `init(fromEntity:)` is the
+better choice. There is no string to check then, only whether the entity
+has the same `id` on a retry. Neither the compiler nor the linter checks
+that either: an entity that makes a new `id` each time it is created gives
+a new key each time.
 
 ## 2. Annotation attributes the linter reads
 

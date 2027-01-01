@@ -23,19 +23,18 @@
 /// constructors, making the derivation visible in code review:
 ///
 /// ```swift
-/// let key = IdempotencyKey(from: webhookEvent) // ✓ uses stable event id
+/// let key = IdempotencyKey(fromEntity: webhookEvent) // ✓ uses stable event id
 /// stripe.charge(amount: 100, idempotencyKey: key)
 /// ```
 ///
-/// ## Fallback: the linter catches the remaining gap
+/// ## The remaining gap: what goes into `fromAuditedString`
 ///
-/// A caller can still smuggle an unstable value in through
-/// `IdempotencyKey(fromAuditedString: UUID().uuidString)`. The label
-/// `fromAuditedString` is intentionally explicit so the bypass shows up
-/// in code review, and `SwiftProjectLint`'s `missingIdempotencyKey` rule
-/// catches the specific `UUID()` / `Date()` / `arc4random()` patterns at
-/// call sites. The type handles the common case; the linter handles the
-/// escape hatch.
+/// `IdempotencyKey(fromAuditedString: UUID().uuidString)` compiles, and
+/// gives a new key on every retry. `SwiftProjectLint`'s
+/// `missingIdempotencyKey` rule doesn't report it: that rule is for keys
+/// passed as plain values, such as a `String`. So neither the compiler
+/// nor the linter checks that the string stays the same on a retry. The
+/// label is there so that a reviewer looks.
 ///
 /// ## Conformances
 ///
@@ -44,8 +43,8 @@
 /// - `Codable`: round-trips through JSON, webhook payloads, persistence.
 ///   The serialised representation is the raw string; no wrapper.
 public struct IdempotencyKey: Hashable, Sendable, CustomStringConvertible, Codable {
-    /// The underlying string representation. Stable across retries by
-    /// construction — callers choose from stability-preserving initialisers.
+    /// The underlying string representation. It is as stable across
+    /// retries as what the key was made from.
     public let rawValue: String
 
     /// Construct a key from an `Identifiable` entity whose `id` is stable

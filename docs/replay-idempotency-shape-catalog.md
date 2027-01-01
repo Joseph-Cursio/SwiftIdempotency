@@ -62,8 +62,8 @@ is why the shape is on this catalog and not in a list of comforting tautologies.
 
 **The purest shape: a handler whose only idempotency work is deriving a stable key from a
 stable identity.** No gate, no storage — the guarantee is bought at construction time by
-carrying `IdempotencyKey` in the type signature so a caller *cannot* smuggle a
-per-invocation value in.
+carrying `IdempotencyKey` in the type signature, so a caller can't pass a `UUID()` or a
+plain string.
 
 Fixture: [`StripeWebhookHandler`](../examples/webhook-handler-sample/Sources/WebhookHandlerSample/StripeWebhookHandler.swift)
 
@@ -82,8 +82,8 @@ public static func makeChargeRequest(for event: PaymentIntent) -> ChargeRequest 
   *stable* id — one the upstream system redelivers verbatim on retry (a Stripe event id,
   not a fresh `UUID()`).
 - **What makes it safe.** The key is a pure function of the entity's stable id, and the
-  downstream type demands an `IdempotencyKey` rather than a `String`, so the stability is
-  enforced at the call site.
+  downstream type demands an `IdempotencyKey` rather than a `String`, so the call site has
+  to say what the key is made from. That the id is stable is for a reviewer to check.
 - **The property.** For a fixed entity, the built request is identical across invocations:
   `makeChargeRequest(for: e) == makeChargeRequest(for: e)`, and its key equals
   `IdempotencyKey(fromEntity: e)`.
@@ -91,8 +91,9 @@ public static func makeChargeRequest(for event: PaymentIntent) -> ChargeRequest 
   `#assertIdempotent { handler.makeChargeRequest(for: event) }` at the call site is
   enough — no recorder needed.
 - **The twin that breaks it.** Derive the key from `UUID()` or `Date()` instead of the
-  entity id. Every call now yields a different key; the equality property fails, and the
-  linter's `missingIdempotencyKey` rule flags it independently.
+  entity id. Every call now yields a different key, and the equality property fails. The
+  linter's `missingIdempotencyKey` rule [doesn't report
+  it](tiers.md#when-the-linter-still-helps): it doesn't look inside an `IdempotencyKey`.
 
 > This is the boundary case where replay-idempotency collapses back into *value*
 > idempotence — which is why it is the one shape swift-infer's existing `IdempotenceTemplate`

@@ -124,7 +124,8 @@ Stripe charge or an SNS publish as plain `idempotent` would be
 misleading — the function body itself is not idempotent; the
 deduplication is happening at the provider. The separate tier makes
 the dependence on the external mechanism explicit and lets the
-linter verify the key is being routed correctly.
+linter report a generator such as `UUID()` passed directly as a plain
+key.
 
 ### Composition rules
 
@@ -705,6 +706,14 @@ allowed constructors and the rationale for what is *not* provided.
 
 ### Lintable bad patterns
 
+> **What the linter does today.** The rest of this chapter is the
+> design, and SwiftProjectLint does only part of it. Its
+> `missingIdempotencyKey` rule reports a generator such as `UUID()` or
+> `UUID().uuidString` passed directly as a plain key to a function marked
+> `@ExternallyIdempotent(by:)`. It doesn't go by the label, follow a
+> variable (pattern 2), read `@lint.requires` (pattern 3), or [look inside
+> an `IdempotencyKey`](docs/tiers.md#when-the-linter-still-helps).
+
 Even without the strong type — e.g., on call sites that haven't been
 migrated and still pass `String` — several patterns are detectable
 by the linter at the call site.
@@ -753,8 +762,8 @@ The linter enforces this in two directions:
   retry scope.
 
 The macro-form equivalent is `@ExternallyIdempotent(by: "<param>")`
-— specifying the parameter name lets the linter verify the key is
-being routed correctly without requiring the regex match.
+— specifying the parameter name tells the linter which argument to look
+at, without requiring the regex match.
 
 ### Rule identifiers (idempotency keys)
 
@@ -1630,8 +1639,8 @@ deliberately limited construction paths.
 public let rawValue: String
 ```
 
-The underlying string representation. Stable across retries by
-construction.
+The underlying string representation. It is as stable across retries as
+what the key was made from.
 
 #### Initialisers
 
@@ -1658,6 +1667,10 @@ Construct from a string the caller has *audited* as stable across
 retries. The explicit label signals "I checked this" — use only when
 no `Identifiable` entity is available. If you reach for this often,
 consider introducing a typed ID wrapper for the domain concept.
+
+Neither the compiler nor the linter checks that the string stays the
+same on a retry. The label is there [so that a reviewer
+looks](docs/tiers.md#when-the-linter-still-helps).
 
 #### Conformances
 
@@ -1774,9 +1787,11 @@ Equivalent to `/// @lint.effect externally_idempotent(by: <name>)`.
 
 - `keyParameterName` — the *external* parameter label as written in the
   function signature. When provided, SwiftProjectLint's
-  `missingIdempotencyKey` rule verifies call sites pass a stable value
-  at that parameter (rejecting `UUID()` / `Date()` per-invocation
-  generators). When omitted (`@ExternallyIdempotent()`), the annotation
+  `missingIdempotencyKey` rule reports calls that pass `UUID()`, `Date()`
+  or a similar generator directly at that parameter. That is for keys
+  passed as plain values: the rule [doesn't look inside an
+  `IdempotencyKey`](docs/tiers.md#when-the-linter-still-helps).
+  When omitted (`@ExternallyIdempotent()`), the annotation
   still grants lattice trust but no key-routing verification is
   performed.
 
@@ -2614,7 +2629,7 @@ Each carries *different enforcement rules*:
 | `idempotent` | No non-idempotent callees on any path, including throw paths |
 | `observational` | No callees beyond `pure`, other `observational`, and (by `@lint.assume`) known observation primitives — body mutates no business state |
 | `transactional_idempotent` | All non-idempotent writes live inside a detected `db.transaction { }` / atomic-rename / single-publish boundary; demoted if any write escapes |
-| `externallyIdempotent` | Function has an `IdempotencyKey` parameter; key is stable across retries; `reason:` clause names the external mechanism |
+| `externallyIdempotent` | No non-idempotent callees. At a call, a generator such as `UUID()` passed directly as a plain key is reported. Whether an `IdempotencyKey` stays the same on a retry [isn't checked](docs/tiers.md#when-the-linter-still-helps) |
 | `non_idempotent` | No check; but caller composition rules propagate it |
 
 These aren't cosmetic labels. The composition table has separate
@@ -2641,9 +2656,9 @@ actionable diagnostics:
 - A `transactional_idempotent` function whose body has a write
   outside the transaction block gets a specific "write escapes
   transaction boundary" error, not a generic "body is non-idempotent."
-- An `externallyIdempotent` function whose key parameter is set
-  from `UUID().uuidString` in a retry loop gets "key sourced from
-  fresh entropy at call site," not a generic warning.
+- A call that passes `UUID().uuidString` directly as the `String` key
+  of an `externallyIdempotent` function gets a "Missing Idempotency
+  Key" error, not a generic warning.
 
 Most prior work treats these as "library-level concerns" outside
 the scope of an effect system. Treating them as type-level

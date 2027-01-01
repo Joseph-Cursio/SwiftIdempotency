@@ -278,9 +278,12 @@ What this gets you, even without a linter:
 
 - **Self-documenting contract** — readers know at a glance that this
   function depends on a key being routed correctly.
-- **Future linter coverage** — when SwiftProjectLint sees this function,
-  its `missingIdempotencyKey` rule verifies call sites pass a stable
-  value (rejecting `UUID()` / `Date()` patterns).
+- **Future linter coverage** — SwiftProjectLint reads the annotation.
+  Its `missingIdempotencyKey` rule reports `UUID()` passed directly as a
+  plain `String` or `UUID` key. It doesn't look inside an
+  `IdempotencyKey`, so neither the compiler nor the linter checks that
+  the string you give `fromAuditedString` stays the same on a retry. The
+  label is there [so that a reviewer looks](docs/tiers.md#when-the-linter-still-helps).
 
 Without a linter the annotation is silent at runtime; it's just a
 marker macro that expands to nothing. Adding it is safe and free.
