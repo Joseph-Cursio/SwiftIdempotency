@@ -954,7 +954,14 @@ actor PaymentProcessor {
 }
 ```
 
-This is structurally detectable. The linter's
+This protects one actor in one process. If several processes handle the
+same events, don't just move the claim into a database: if a process
+stops between the claim and the charge, the claim stays, and no retry
+charges the card. Pass the provider the same key on every try, and then
+record the charge in one step, as the
+[tutorial](TUTORIAL.md#fix-the-handler) explains.
+
+The hazard is structurally detectable. The linter's
 `actorReentrancyIdempotencyHazard` rule fires on the pattern:
 
 ```

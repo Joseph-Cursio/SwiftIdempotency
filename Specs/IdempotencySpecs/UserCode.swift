@@ -30,6 +30,8 @@ struct UserCode: Sendable {
 
     /// The code in the feature.
     let source: String
+    /// The language mode it is compiled in.
+    var languageMode = "6"
 
     /// What the compiler says about the file. Nothing is linked or run.
     func diagnostics() async throws -> [Diagnostic] {
@@ -112,7 +114,7 @@ struct UserCode: Sendable {
         let result = try await Program.run(
             toolchain.compiler.path,
             toolchain.options + options + [
-                "-swift-version", "6",
+                "-swift-version", languageMode,
                 "-diagnostic-style=llvm",
                 "-I", build.modules.path,
                 "-load-plugin-executable", "\(build.macroPlugin.path)#SwiftIdempotencyMacros",

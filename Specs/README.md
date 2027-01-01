@@ -65,6 +65,7 @@ grep -rn -B1 -A1 -E '@(wip|undecided)$' Specs/Features
 - `OutcomesPageTests` fails if OUTCOMES.md leaves a feature out, or links to one that isn't there.
 - `OpenScenarioTests` fails if a `@wip` or `@undecided` scenario has no link to an issue.
 - `StepsDocumentTests` fails if STEPS.md and the step definitions differ.
+- `TutorialTests` takes the finished handler out of TUTORIAL.md, and fails if it charges twice when two deliveries overlap.
 - `FalseStatementTests` gives each kind of check something false, and fails if the check lets it pass.
 
 ## Why a package of its own

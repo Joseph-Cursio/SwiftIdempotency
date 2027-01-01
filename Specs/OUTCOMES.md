@@ -17,14 +17,13 @@ A *feature* here is a file of *scenarios*, examples that [run as tests](README.m
 
 ## What to work on next
 
-The most serious first, as judged from this page on 1 January 2027. The order is a suggestion. The first can lead to a second charge without anyone noticing. People do notice the other three.
+The most serious first, as judged from this page on 1 January 2027. The order is a suggestion. People notice all three.
 
-1. **The tutorial ends with a handler that can charge twice.** If the same event arrives again while the first one is still being handled, both can charge. The tutorial calls the handler idempotent, and its tests pass. *Docs, small: a warning in the tutorial, and a line where the docs say what the checks can't detect.* [Issue 43](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/43), [outcome 6](#6-i-know-what-a-passing-check-doesnt-tell-me).
-2. **A failed `#assertIdempotent` ends the whole test run.** The tests that hadn't finished give no result, and the way round it in the reference doesn't work. *Fix, already decided below. Medium: the library would have to report through Swift Testing, which its main product doesn't use today.* [Issue 44](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/44), [outcome 3](#3-when-a-check-fails-i-see-what-was-done-twice-and-my-other-tests-still-run).
-3. **`@IdempotencyTests` can stop all the tests from building.** It does so for a function that returns nothing, which is the reference's own example, and for a static one, among others. *Fix, medium: one function writes the test, and it has several cases to learn.* Issues [45](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/45) and [46](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/46), [outcome 5](#5-i-get-tests-for-my-simple-functions-without-writing-them-and-im-told-which-got-none).
-4. **The README says Swift 5.10, and the package can't be fetched with it.** A package that every user downloads needs Swift 6.1. This comes from reading the manifests, and wasn't tried with an older Swift. *Docs, small: one sentence and a table row.* [Issue 36](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/36), [outcome 8](#8-i-can-add-the-package-and-keep-it-up-to-date-without-trouble).
+1. **A failed `#assertIdempotent` ends the whole test run.** The tests that hadn't finished give no result, and the way round it in the reference doesn't work. *Fix, already decided below. Medium: the library would have to report through Swift Testing, which its main product doesn't use today.* [Issue 44](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/44), [outcome 3](#3-when-a-check-fails-i-see-what-was-done-twice-and-my-other-tests-still-run).
+2. **`@IdempotencyTests` can stop all the tests from building.** It does so for a function that returns nothing, which is the reference's own example, and for a static one, among others. *Fix, medium: one function writes the test, and it has several cases to learn.* Issues [45](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/45) and [46](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/46), [outcome 5](#5-i-get-tests-for-my-simple-functions-without-writing-them-and-im-told-which-got-none).
+3. **The README says Swift 5.10, and the package can't be fetched with it.** A package that every user downloads needs Swift 6.1. This comes from reading the manifests, and wasn't tried with an older Swift. *Docs, small: one sentence and a table row.* [Issue 36](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/36), [outcome 8](#8-i-can-add-the-package-and-keep-it-up-to-date-without-trouble).
 
-One more would go unnoticed: a check that returns a SwiftData model passes even if what is in the model has changed. It isn't in the list, because the docs say to copy what matters into a struct, and whoever does that isn't affected. [Issue 51](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/51), [outcome 7](#7-it-works-with-my-framework).
+Two more would go unnoticed. Some examples [look first and record later](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/55), which can do the work twice when two deliveries overlap. The tutorial shows the safe way, so only someone who copies one of those examples is affected. *Docs and one sample, small.* And a check that returns a SwiftData model passes even if what is in the model has changed. That isn't in the list either, because the docs say to copy what matters into a struct, and whoever does that isn't affected. [Issue 51](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/51), [outcome 7](#7-it-works-with-my-framework).
 
 ## Decisions taken for now
 
@@ -81,10 +80,7 @@ These are the owner's guesses of 31 December 2026, kept here so that they are ea
 ## 6. I know what a passing check doesn't tell me
 
 - **Features:** [what_a_pass_misses](Features/effects/what_a_pass_misses.feature).
-- **Mismatch:** the tutorial says that its last handler [is now idempotent](../TUTORIAL.md#fix-the-handler). It [can charge twice](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/43) when two deliveries of one event overlap. Tried: with a database stand-in that takes a thousandth of a second to answer, it did so in 1,000 of 1,000 tries.
-- **Not met:**
-  - Only the reference says that the checks [don't look for overlapping calls](../REFERENCE.md#qa-addressing-common-critiques), near its end. The page on [what `#assertIdempotent` can't detect](../docs/tiers.md#what-assertidempotent-cannot-detect) leaves it out.
-  - No user doc says that work which a handler starts and doesn't wait for is missed too.
+- **Not met:** no check overlaps two calls, or counts work that is still going on when the handler returns. [The docs say so](../docs/tiers.md#what-assertidempotent-cannot-detect), and the tutorial shows [a test for overlapping calls](../TUTORIAL.md#when-two-deliveries-overlap) to write yourself. But [some examples](https://github.com/Joseph-Cursio/SwiftIdempotency/issues/55) say or suggest that looking first is enough.
 - **Met when:** nobody ships a repeated charge because a check was green. Not measured.
 
 ## 7. It works with my framework
